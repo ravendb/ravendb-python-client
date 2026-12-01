@@ -772,6 +772,7 @@ from ravendb.documents.commands.stream import (
     StreamResultResponse,
 )
 from ravendb.documents.commands.subscriptions import UpdateSubscriptionResult
+from ravendb.documents.data_archival import ArchivedDataProcessingBehavior
 from ravendb.documents.indexes.abstract_index_creation_tasks import AbstractJavaScriptIndexCreationTask
 from ravendb.documents.indexes.counters import (
     AbstractCountersIndexCreationTask,
