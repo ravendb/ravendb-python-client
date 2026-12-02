@@ -354,6 +354,7 @@ class TestImports(TestBase):
         from ravendb import UpdateSubscriptionResult
         from ravendb import SubscriptionOpeningStrategy
         from ravendb import SubscriptionUpdateOptions
+        from ravendb import ArchivedDataProcessingBehavior
         from ravendb import AbstractDocumentQuery
         from ravendb import CmpXchg
         from ravendb import DocumentInfo
