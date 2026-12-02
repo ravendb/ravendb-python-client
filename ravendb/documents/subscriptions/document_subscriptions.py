@@ -58,9 +58,10 @@ class DocumentSubscriptions:
     def create_for_options_autocomplete_query(
         self,
         object_type: Type[_T],
-        options: SubscriptionCreationOptions = SubscriptionCreationOptions(),
+        options: Optional[SubscriptionCreationOptions] = None,
         database: Optional[str] = None,
     ) -> str:
+        options = options or SubscriptionCreationOptions()
         options = self.ensure_criteria(options, object_type, False)
         return self.create_for_options(options, database)
 
