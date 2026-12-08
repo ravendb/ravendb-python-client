@@ -212,6 +212,9 @@ class TestImports(TestBase):
         from ravendb import RevisionsCollectionConfiguration
         from ravendb import RevisionsConfiguration
         from ravendb import DetailedDatabaseStatistics
+        from ravendb import GetEssentialStatisticsOperation
+        from ravendb import EssentialDatabaseStatistics
+        from ravendb import EssentialIndexInformation
         from ravendb import SessionOperationExecutor
         from ravendb import StudioConfiguration
         from ravendb import StudioEnvironment
