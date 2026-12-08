@@ -112,8 +112,8 @@ class TestByIndexActions(TestBase):
                 response.operation_id,
                 response.operation_node_tag,
             )
-            # wait_for_completion returns nothing; _wait_for_completion_result is what
-            # carries the server's report, and the smuggler is its only caller.
+            # wait_for_completion returns nothing here; _wait_for_completion_result carries the
+            # server's report, and the operations with a typed result are built on it.
             self.assertIsNone(x.wait_for_completion())
             self.assertEqual(45, x._wait_for_completion_result()["Total"])
 

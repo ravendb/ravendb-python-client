@@ -621,7 +621,7 @@ from ravendb.documents.operations.ongoing_tasks import (
     OngoingTaskState,
     ToggleOngoingTaskStateOperation,
 )
-from ravendb.documents.operations.operation import Operation
+from ravendb.documents.operations.operation import BulkOperation, BulkOperationResult, Operation
 from ravendb.documents.operations.refresh.configuration import (
     ConfigureRefreshOperation,
     ConfigureRefreshOperationResult,

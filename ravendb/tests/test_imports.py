@@ -763,6 +763,8 @@ class TestImports(TestBase):
         from ravendb import OngoingTaskQueueSink
         from ravendb import OngoingTaskState
         from ravendb import Operation
+        from ravendb import BulkOperation
+        from ravendb import BulkOperationResult
         from ravendb import OperationExceptionResult
         from ravendb import OperationIdResult
         from ravendb import OptimisticConcurrencyMode

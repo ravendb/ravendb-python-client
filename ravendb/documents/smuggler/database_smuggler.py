@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import tempfile
@@ -54,8 +55,8 @@ _BACKUP_EXTENSIONS = (
 class SmugglerOperation(Operation):
     """An export or import operation, whose result is a typed SmugglerResult."""
 
-    def wait_for_completion(self) -> SmugglerResult:
-        return SmugglerResult.from_json(self._wait_for_completion_result())
+    def wait_for_completion(self, timeout: Optional[datetime.timedelta] = None) -> SmugglerResult:
+        return SmugglerResult.from_json(self._wait_for_completion_result(timeout))
 
 
 def _is_backup_file(file_path: str) -> bool:
