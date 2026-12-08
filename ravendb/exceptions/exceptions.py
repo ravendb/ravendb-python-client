@@ -1,5 +1,7 @@
 from typing import Optional, Dict
 
+from ravendb.exceptions.raven_exceptions import RavenException
+
 
 class InvalidOperationException(Exception):
     pass
@@ -29,7 +31,7 @@ class ArgumentOutOfRangeException(Exception):
     pass
 
 
-class DatabaseDoesNotExistException(Exception):
+class DatabaseDoesNotExistException(RavenException):
     pass
 
 
