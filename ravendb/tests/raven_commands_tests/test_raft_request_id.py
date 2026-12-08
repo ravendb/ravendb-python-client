@@ -16,11 +16,9 @@ class TestRaftRequestId(TestBase):
     def setUp(self):
         self.sent = []
         super().setUp()
-        self.store.get_request_executor().add_on_before_request(self._record)
 
     def _customize_store(self, store: DocumentStore) -> None:
         super()._customize_store(store)
-        # the store hands its listeners to the executor of the server wide operations
         store.add_on_before_request(self._record)
 
     def _record(self, args: BeforeRequestEventArgs) -> None:
