@@ -78,6 +78,14 @@ class TestCountersOperations(TestBase):
         self.assertTrue(counters[1].counter_name == "Shares" and counters[1].total_value == 4)
         self.assertTrue(counters[2].counter_name == "Shares" and counters[2].total_value == 26)
 
+    def test_increment_without_a_delta_adds_one(self):
+        increment = CounterOperation("Likes", CounterOperationType.INCREMENT)
+        counter_batch = CounterBatch(documents=[DocumentCountersOperation("users/1-A", [increment, increment])])
+
+        results = self.store.operations.send(CounterBatchOperation(counter_batch))
+
+        self.assertEqual([1, 2], [counter.total_value for counter in results.counters])
+
     def test_delete_counters(self):
         counter_operation = DocumentCountersOperation(document_id="users/1-A", operations=[])
         counter_operation.add_operations(
