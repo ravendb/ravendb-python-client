@@ -7,11 +7,10 @@ from ravendb.documents.operations.definitions import MaintenanceOperation
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
+from ravendb.http.topology import RaftCommand
 from ravendb.documents.starting_point_change_vector import StartingPointChangeVector
 from ravendb.documents.operations.etl.etl_operation_results import UpdateEtlOperationResult
 import requests
-
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.operations.ai.gen_ai_configuration import GenAiConfiguration
@@ -51,7 +50,7 @@ class UpdateGenAiOperation(MaintenanceOperation[UpdateEtlOperationResult]):
         )
 
 
-class UpdateGenAiCommand(RavenCommand[UpdateEtlOperationResult]):
+class UpdateGenAiCommand(RavenCommand[UpdateEtlOperationResult], RaftCommand):
     def __init__(
         self,
         task_id: int,
@@ -94,6 +93,3 @@ class UpdateGenAiCommand(RavenCommand[UpdateEtlOperationResult]):
 
         response_json = json.loads(response)
         self.result = UpdateEtlOperationResult.from_json(response_json)
-
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()

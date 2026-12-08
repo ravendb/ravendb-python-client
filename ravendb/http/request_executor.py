@@ -39,7 +39,14 @@ from ravendb.http.misc import (
 )
 from ravendb.http.raven_command import RavenCommand, RavenCommandResponseType
 from ravendb.http.server_node import ServerNode
-from ravendb.http.topology import Topology, NodeStatus, NodeSelector, CurrentIndexAndNode, UpdateTopologyParameters
+from ravendb.http.topology import (
+    Topology,
+    NodeStatus,
+    NodeSelector,
+    CurrentIndexAndNode,
+    RaftCommand,
+    UpdateTopologyParameters,
+)
 from ravendb.http import topology_local_cache
 from ravendb.serverwide.commands import GetDatabaseTopologyCommand, GetClusterTopologyCommand
 
@@ -1015,8 +1022,17 @@ class RequestExecutor:
                 request.data, default=self.conventions.json_default_method, ensure_ascii=False
             ).encode("utf-8")
 
+        if isinstance(command, RaftCommand):
+            request.url = self.__append_to_query(request.url, f"raft-request-id={command.get_raft_unique_request_id()}")
+
         # todo: 1117 - 1133
         return request or None
+
+    @staticmethod
+    def __append_to_query(url: str, parameter: str) -> str:
+        if "?" not in url:
+            return f"{url}?{parameter}"
+        return f"{url}{parameter}" if url.endswith("?") else f"{url}&{parameter}"
 
     def should_broadcast(self, command: RavenCommand) -> bool:
         if not isinstance(command, Broadcast):

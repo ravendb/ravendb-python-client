@@ -17,9 +17,9 @@ from ravendb.documents.operations.time_series import TimeSeriesOperation
 from ravendb.documents.session.misc import TransactionMode, ForceRevisionStrategy
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
+from ravendb.http.topology import RaftCommand
 from ravendb.json.result import BatchCommandResult
 from ravendb.tools.utils import CaseInsensitiveSet, Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.operations.json_patch import JsonPatchDocument
@@ -212,7 +212,7 @@ class SingleNodeBatchCommand(RavenCommand):
         self.result = Utils.initialize_object(json.loads(response), self._result_class, True)
 
 
-class ClusterWideBatchCommand(SingleNodeBatchCommand):
+class ClusterWideBatchCommand(SingleNodeBatchCommand, RaftCommand):
     def __init__(
         self,
         conventions: DocumentConventions,
@@ -223,9 +223,6 @@ class ClusterWideBatchCommand(SingleNodeBatchCommand):
         super().__init__(conventions, commands, options, TransactionMode.CLUSTER_WIDE)
 
         self.__disable_atomic_document_writes = disable_atomic_documents_writes
-
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()
 
     def _append_options(self, sb: List[str]) -> None:
         super()._append_options(sb)

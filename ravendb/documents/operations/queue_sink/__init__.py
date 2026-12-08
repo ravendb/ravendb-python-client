@@ -17,7 +17,6 @@ from ravendb.documents.operations.queue_sink.configuration import (
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -59,9 +58,6 @@ class AddQueueSinkOperation(MaintenanceOperation[AddQueueSinkOperationResult]):
 
             self.result = AddQueueSinkOperationResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class UpdateQueueSinkOperation(MaintenanceOperation[UpdateQueueSinkOperationResult]):
     """Updates an existing queue sink task."""
@@ -97,9 +93,6 @@ class UpdateQueueSinkOperation(MaintenanceOperation[UpdateQueueSinkOperationResu
                 self._throw_invalid_response()
 
             self.result = UpdateQueueSinkOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 __all__ = [

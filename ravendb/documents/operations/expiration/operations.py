@@ -6,6 +6,7 @@ import requests
 
 from ravendb import ServerNode
 from ravendb.http.raven_command import RavenCommand
+from ravendb.http.topology import RaftCommand
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.documents.operations.expiration.configuration import ExpirationConfiguration
 from ravendb.documents.operations.definitions import MaintenanceOperation
@@ -27,7 +28,7 @@ class ConfigureExpirationOperation(MaintenanceOperation[ConfigureExpirationOpera
     def get_command(self, conventions: DocumentConventions) -> RavenCommand:
         return self.ConfigureExpirationCommand(self._configuration)
 
-    class ConfigureExpirationCommand(RavenCommand[ConfigureExpirationOperationResult]):
+    class ConfigureExpirationCommand(RavenCommand[ConfigureExpirationOperationResult], RaftCommand):
         def __init__(self, configuration: ExpirationConfiguration):
             super().__init__(ConfigureExpirationOperationResult)
             if configuration is None:

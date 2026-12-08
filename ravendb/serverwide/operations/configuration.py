@@ -14,7 +14,6 @@ from ravendb.documents.operations.backups.settings import PeriodicBackupConfigur
 from ravendb.serverwide.operations.common import ServerOperation, T, VoidServerOperation, DatabaseSettings
 from ravendb.serverwide.operations.ongoing_tasks import IServerWideTask, ServerWideTaskResponse
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -51,9 +50,6 @@ class PutServerWideBackupConfigurationOperation(
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
         def create_request(self, node: ServerNode) -> requests.Request:
             url = f"{node.url}/admin/configuration/server-wide/backup"
@@ -157,9 +153,6 @@ class DeleteServerWideTaskOperation(VoidServerOperation):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
         def create_request(self, node: ServerNode) -> requests.Request:
             url = f"{node.url}/admin/configuration/server-wide/task?type={self._type.value}&name={Utils.quote_key(self._name)}"
             return requests.Request(method="DELETE", url=url)
@@ -224,9 +217,6 @@ class PutDatabaseSettingsOperation(VoidMaintenanceOperation):
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
         def create_request(self, node: ServerNode) -> requests.Request:
             url = f"{node.url}/databases/{self._database_name}/admin/configuration/settings"

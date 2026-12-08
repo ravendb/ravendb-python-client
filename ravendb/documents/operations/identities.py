@@ -9,7 +9,6 @@ from ravendb.http.server_node import ServerNode
 from ravendb.http.misc import Broadcast
 from ravendb.http.raven_command import RavenCommand
 from ravendb.documents.operations.definitions import MaintenanceOperation
-from ravendb.util.util import RaftIdGenerator
 
 _T_Result = TypeVar("_T_Result")
 
@@ -21,14 +20,14 @@ class NextIdentityForCommand(RavenCommand, RaftCommand, Broadcast):
             raise ValueError("Id cannot be None")
 
         self._id = _id
-        self._raft_unique_request_id = RaftIdGenerator.new_id()
 
     @classmethod
     def from_copy(cls, copy: RavenCommand[_T_Result]) -> Union[Broadcast, RavenCommand[_T_Result]]:
         copied = super().from_copy(copy)
 
-        copied._raft_unique_request_id = copy._raft_unique_request_id
-        copied.id_ = copy._id
+        # every node is sent the same command, so the copy keeps the id of the original
+        copied._raft_unique_request_id = copy.get_raft_unique_request_id()
+        copied._id = copy._id
         return copied
 
     def is_read_request(self) -> bool:
@@ -48,9 +47,6 @@ class NextIdentityForCommand(RavenCommand, RaftCommand, Broadcast):
             self._throw_invalid_response()
 
         self.result = json_node["NewIdentityValue"]
-
-    def get_raft_unique_request_id(self) -> str:
-        return self._raft_unique_request_id
 
     def prepare_to_broadcast(self, conventions: DocumentConventions) -> Broadcast:
         return NextIdentityForCommand.from_copy(self)
@@ -99,9 +95,6 @@ class SeedIdentityForCommand(RavenCommand[int], RaftCommand):
             self._throw_invalid_response()
 
         self.result = json_node["NewSeedValue"]
-
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()
 
 
 class SeedIdentityForOperation(MaintenanceOperation[int]):

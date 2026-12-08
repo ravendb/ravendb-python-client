@@ -17,7 +17,6 @@ from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
 from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 from ravendb.documents.indexes.stats import IndexStats
 
 if TYPE_CHECKING:
@@ -51,9 +50,6 @@ class PutIndexesOperation(MaintenanceOperation):
                 if index_definition.name is None:
                     raise ValueError("None Index name is not valid")
                 self.indexes_to_add.append(index_definition.to_json())
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
         def is_read_request(self) -> bool:
             return False
@@ -129,9 +125,6 @@ class DeleteIndexOperation(VoidMaintenanceOperation):
                 f"{server_node.url}/databases/{server_node.database}/indexes?name={Utils.quote_key(self.__index_name)}",
             )
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class DisableIndexOperation(VoidMaintenanceOperation):
     def __init__(self, index_name: str, cluster_wide: bool = False):
@@ -160,9 +153,6 @@ class DisableIndexOperation(VoidMaintenanceOperation):
                 f"&clusterWide={self.__cluster_wide}",
             )
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class EnableIndexOperation(VoidMaintenanceOperation):
     def __init__(self, index_name: str, cluster_wide: bool = False):
@@ -190,9 +180,6 @@ class EnableIndexOperation(VoidMaintenanceOperation):
                 f"/enable?name={Utils.escape(self.__index_name, False, False)}"
                 f"&clusterWide={self.__cluster_wide}",
             )
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class StopIndexingOperation(VoidMaintenanceOperation):
@@ -514,9 +501,6 @@ class SetIndexesLockOperation(VoidMaintenanceOperation):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
         def create_request(self, server_node):
             request = requests.Request("POST")
             request.url = f"{server_node.url}/databases/{server_node.database}/indexes/set-lock"
@@ -549,9 +533,6 @@ class SetIndexesPriorityOperation(VoidMaintenanceOperation):
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetTermsOperation(MaintenanceOperation[List[str]]):

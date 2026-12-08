@@ -7,11 +7,10 @@ from ravendb.documents.operations.definitions import MaintenanceOperation
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
+from ravendb.http.topology import RaftCommand
 from ravendb.documents.starting_point_change_vector import StartingPointChangeVector
 from ravendb.documents.operations.etl.etl_operation_results import UpdateEtlOperationResult
 import requests
-
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.operations.ai.embeddings_generation_configuration import EmbeddingsGenerationConfiguration
@@ -51,7 +50,7 @@ class UpdateEmbeddingsGenerationOperation(MaintenanceOperation[UpdateEtlOperatio
         )
 
 
-class UpdateEmbeddingsGenerationCommand(RavenCommand[UpdateEtlOperationResult]):
+class UpdateEmbeddingsGenerationCommand(RavenCommand[UpdateEtlOperationResult], RaftCommand):
     def __init__(
         self,
         task_id: int,
@@ -94,6 +93,3 @@ class UpdateEmbeddingsGenerationCommand(RavenCommand[UpdateEtlOperationResult]):
 
         response_json = json.loads(response)
         self.result = UpdateEtlOperationResult.from_json(response_json)
-
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()

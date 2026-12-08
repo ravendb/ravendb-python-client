@@ -4,7 +4,6 @@ import datetime
 import threading
 import time
 import uuid
-from abc import abstractmethod
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Optional
 from typing import Union, List, Dict
@@ -15,6 +14,7 @@ from ravendb.exceptions.exceptions import (
     AllTopologyNodesDownException,
 )
 from ravendb.http.server_node import ServerNode
+from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     pass
@@ -336,6 +336,12 @@ class NodeStatus:
 
 
 class RaftCommand:
-    @abstractmethod
+    """A command the cluster applies through Raft. Every attempt to send it carries the same id, so the cluster
+    applies it once however many times the request is retried."""
+
+    _raft_unique_request_id: Optional[str] = None
+
     def get_raft_unique_request_id(self) -> str:
-        pass
+        if self._raft_unique_request_id is None:
+            self._raft_unique_request_id = RaftIdGenerator.new_id()
+        return self._raft_unique_request_id

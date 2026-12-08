@@ -12,7 +12,6 @@ from ravendb.documents.conventions import DocumentConventions
 from ravendb.documents.subscriptions.options import SubscriptionCreationOptions, SubscriptionUpdateOptions
 from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 
 class CreateSubscriptionResult:
@@ -50,9 +49,6 @@ class CreateSubscriptionCommand(RavenCommand[CreateSubscriptionResult], RaftComm
 
     def is_read_request(self) -> bool:
         return False
-
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()
 
 
 class TcpConnectionInfo:
@@ -170,9 +166,6 @@ class DeleteSubscriptionCommand(VoidRavenCommand, RaftCommand):
 
         return requests.Request("DELETE", url)
 
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()
-
 
 class GetSubscriptionStateCommand(RavenCommand[SubscriptionState]):
     def __init__(self, subscription_name: str):
@@ -242,6 +235,3 @@ class UpdateSubscriptionCommand(RavenCommand[UpdateSubscriptionResult], RaftComm
 
     def is_read_request(self) -> bool:
         return False
-
-    def get_raft_unique_request_id(self) -> str:
-        return RaftIdGenerator.new_id()

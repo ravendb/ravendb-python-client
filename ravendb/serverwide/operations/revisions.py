@@ -9,7 +9,6 @@ from ravendb.documents.operations.revisions import RevisionsCollectionConfigurat
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.topology import RaftCommand
 from ravendb.serverwide.operations.common import ServerOperation
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -58,6 +57,3 @@ class ConfigureRevisionsForConflictsOperation(ServerOperation[ConfigureRevisions
             if response is None:
                 self._throw_invalid_response()
             self.result = ConfigureRevisionsForConflictsResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator().new_id()

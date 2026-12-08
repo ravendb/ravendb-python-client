@@ -11,7 +11,6 @@ from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.documents.operations.definitions import MaintenanceOperation, OperationIdResult
-from ravendb.util.util import RaftIdGenerator
 
 
 class SchemaDefinition:
@@ -91,7 +90,6 @@ class ConfigureSchemaValidationOperation(MaintenanceOperation[ConfigureSchemaVal
         def __init__(self, configuration: SchemaValidationConfiguration):
             super().__init__(ConfigureSchemaValidationOperationResult)
             self._configuration = configuration
-            self._raft_unique_request_id = RaftIdGenerator.new_id()
 
         def is_read_request(self) -> bool:
             return False
@@ -107,9 +105,6 @@ class ConfigureSchemaValidationOperation(MaintenanceOperation[ConfigureSchemaVal
             if response is None:
                 self._throw_invalid_response()
             self.result = ConfigureSchemaValidationOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return self._raft_unique_request_id
 
 
 class GetSchemaValidationConfiguration(MaintenanceOperation[Optional[SchemaValidationConfiguration]]):
@@ -218,7 +213,6 @@ class StartSchemaValidationOperation(MaintenanceOperation[OperationIdResult]):
         def __init__(self, parameters: "StartSchemaValidationOperation.Parameters"):
             super().__init__(OperationIdResult)
             self._parameters = parameters
-            self._raft_unique_request_id = RaftIdGenerator.new_id()
 
         def is_read_request(self) -> bool:
             return False
@@ -234,6 +228,3 @@ class StartSchemaValidationOperation(MaintenanceOperation[OperationIdResult]):
             if response is None:
                 self._throw_invalid_response()
             self.result = OperationIdResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return self._raft_unique_request_id

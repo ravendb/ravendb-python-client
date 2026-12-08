@@ -21,7 +21,6 @@ from ravendb.http.topology import RaftCommand
 from ravendb.json.metadata_as_dictionary import MetadataAsDictionary
 from ravendb.documents.session.entity_to_json import EntityToJsonStatic
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 _T = TypeVar("_T")
 
@@ -109,9 +108,6 @@ class PutCompareExchangeValueOperation(IOperation[CompareExchangeResult], Generi
         def set_response(self, response: str, from_cache: bool) -> None:
             self.result = CompareExchangeResult.parse_from_string(type(self._value), response, self._conventions)
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class GetCompareExchangeValueOperation(IOperation[CompareExchangeValue[_T]], Generic[_T]):
     def __init__(self, key: str, object_type: Type[_T], materialize_metadata: bool = True):
@@ -180,9 +176,6 @@ class DeleteCompareExchangeValueOperation(IOperation[CompareExchangeResult[_T]],
 
         def set_response(self, response: str, from_cache: bool) -> None:
             self.result = CompareExchangeResult.parse_from_string(self._object_type, response, self._conventions)
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetCompareExchangeValuesOperation(IOperation[Dict[str, CompareExchangeValue[_T]]], Generic[_T]):

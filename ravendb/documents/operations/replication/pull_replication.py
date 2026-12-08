@@ -21,7 +21,6 @@ from ravendb.http.raven_command import RavenCommand, RavenCommandResponseType, V
 from ravendb.http.topology import RaftCommand
 from ravendb.serverwide.operations.common import ModifyOngoingTaskResult
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -68,9 +67,6 @@ class PutPullReplicationAsHubOperation(MaintenanceOperation[ModifyOngoingTaskRes
                 self._throw_invalid_response()
             self.result = ModifyOngoingTaskResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class UpdatePullReplicationAsSinkOperation(MaintenanceOperation[ModifyOngoingTaskResult]):
     """Creates or updates a pull-replication sink task on the (destination) database."""
@@ -107,9 +103,6 @@ class UpdatePullReplicationAsSinkOperation(MaintenanceOperation[ModifyOngoingTas
                 self._throw_invalid_response()
             self.result = ModifyOngoingTaskResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class UpdateExternalReplicationOperation(MaintenanceOperation[ModifyOngoingTaskResult]):
     """Creates or updates an external-replication task on the database."""
@@ -140,9 +133,6 @@ class UpdateExternalReplicationOperation(MaintenanceOperation[ModifyOngoingTaskR
             if response is None:
                 self._throw_invalid_response()
             self.result = ModifyOngoingTaskResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class RegisterReplicationHubAccessOperation(MaintenanceOperation[None]):
@@ -185,9 +175,6 @@ class RegisterReplicationHubAccessOperation(MaintenanceOperation[None]):
                     f"Did you forget to define it first?"
                 )
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class UnregisterReplicationHubAccessOperation(VoidMaintenanceOperation):
     """Revokes a previously-registered sink certificate (by thumbprint) from a replication hub."""
@@ -218,9 +205,6 @@ class UnregisterReplicationHubAccessOperation(VoidMaintenanceOperation):
                 f"?name={Utils.quote_key(self._hub_name)}&thumbprint={Utils.quote_key(self._thumbprint)}"
             )
             return requests.Request("DELETE", url)
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetReplicationHubAccessOperation(MaintenanceOperation[List[DetailedReplicationHubAccess]]):

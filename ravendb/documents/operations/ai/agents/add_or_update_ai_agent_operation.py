@@ -7,6 +7,7 @@ from ravendb.documents.operations.definitions import MaintenanceOperation
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
+from ravendb.http.topology import RaftCommand
 import requests
 
 if TYPE_CHECKING:
@@ -50,7 +51,7 @@ class AddOrUpdateAiAgentOperation(MaintenanceOperation[AiAgentConfigurationResul
         return AddOrUpdateAiAgentCommand(self._configuration, self._sample_schema, conventions)
 
 
-class AddOrUpdateAiAgentCommand(RavenCommand[AiAgentConfigurationResult]):
+class AddOrUpdateAiAgentCommand(RavenCommand[AiAgentConfigurationResult], RaftCommand):
     def __init__(
         self,
         configuration: AiAgentConfiguration,
@@ -95,9 +96,3 @@ class AddOrUpdateAiAgentCommand(RavenCommand[AiAgentConfigurationResult]):
 
         response_json = json.loads(response)
         self.result = AiAgentConfigurationResult.from_json(response_json)
-
-    def get_raft_unique_request_id(self) -> str:
-        # Generate a unique ID for Raft operations
-        import uuid
-
-        return str(uuid.uuid4())

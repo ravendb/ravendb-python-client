@@ -8,7 +8,6 @@ from ravendb import RaftCommand, ServerNode
 from ravendb.http.raven_command import VoidRavenCommand
 from ravendb.serverwide.database_record import DatabaseRecord
 from ravendb.serverwide.operations.common import VoidServerOperation
-from ravendb.util.util import RaftIdGenerator
 
 
 class IServerWideTask(ABC):
@@ -73,6 +72,3 @@ class SetDatabasesLockOperation(VoidServerOperation):
 
         def create_request(self, node: ServerNode) -> requests.Request:
             return requests.Request("POST", f"{node.url}/admin/databases/set-lock", data=self._parameters)
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

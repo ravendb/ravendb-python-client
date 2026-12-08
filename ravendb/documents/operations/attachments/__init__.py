@@ -17,7 +17,6 @@ from ravendb.http.http_cache import HttpCache
 from ravendb.http.misc import ResponseDisposeHandling
 from ravendb.http.raven_command import RavenCommand, RavenCommandResponseType, VoidRavenCommand
 from ravendb.http.topology import RaftCommand
-from ravendb.util.util import RaftIdGenerator
 from ravendb.http.server_node import ServerNode
 from ravendb.tools.utils import Utils
 
@@ -705,9 +704,6 @@ class ConfigureRemoteAttachmentsOperation(MaintenanceOperation[ConfigureRemoteAt
             if response is None:
                 self._throw_invalid_response()
             self.result = ConfigureRemoteAttachmentsOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetRemoteAttachmentsConfigurationOperation(MaintenanceOperation[RemoteAttachmentsConfiguration]):
