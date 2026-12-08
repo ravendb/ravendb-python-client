@@ -21,6 +21,10 @@ class StringBacked(str, Enum):
     ALPHA = "alpha"
 
 
+class Level(Enum):
+    LOW = 1
+
+
 class Address:
     def __init__(self, city: str, zip_code: str):
         self.city = city
@@ -98,6 +102,16 @@ class TestEntityToDictSemantics(unittest.TestCase):
                 self.assertEqual(json.loads(json.dumps(value, default=self.default_method)), converted)
                 if isinstance(expected, dict):
                     self.assertEqual(list(expected.keys()), list(converted.keys()))
+
+    def test_an_enum_dict_key_is_written_like_an_enum_value(self):
+        # json.dumps raises on these keys, so there is no round trip to compare with
+        converted = Utils.entity_to_dict({Color.RED: Color.RED, Level.LOW: Level.LOW}, self.default_method)
+        self.assertEqual({"red": "red", "1": 1}, converted)
+
+        def enums_by_name(value):
+            return value.name if isinstance(value, Enum) else self.default_method(value)
+
+        self.assertEqual({"RED": "RED"}, Utils.entity_to_dict({Color.RED: Color.RED}, enums_by_name))
 
     def test_non_finite_floats_survive_as_floats(self):
         converted = Utils.entity_to_dict({"nan": float("nan"), "inf": float("inf")}, self.default_method)
