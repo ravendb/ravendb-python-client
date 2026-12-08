@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor, Future, FIRST_COMPLETED, wait
 import uuid
 from json import JSONDecodeError
 from threading import Timer, Semaphore, Lock, local
+from urllib.parse import unquote
 
 import requests
 from copy import copy
@@ -654,9 +655,12 @@ class RequestExecutor:
                         session_info,
                         should_retry,
                     ):
-                        db_missing_header = response.headers.get("Database-Missing", None)
-                        if db_missing_header is not None:
-                            raise DatabaseDoesNotExistException(db_missing_header)
+                        # the server escapes the name to fit it in a header
+                        missing_database = response.headers.get(constants.Headers.DATABASE_MISSING, None)
+                        if missing_database is not None:
+                            raise DatabaseDoesNotExistException(
+                                f"Database '{unquote(missing_database)}' does not exist."
+                            )
                         self._throw_failed_to_contact_all_nodes(command, request)
                     return  # we either handled this already in the unsuccessful response or we are throwing
                 self._on_succeed_request_invoke(self._database_name, url, response, request, attempt_num)
