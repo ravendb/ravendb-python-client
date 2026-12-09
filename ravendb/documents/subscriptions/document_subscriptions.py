@@ -220,7 +220,8 @@ class DocumentSubscriptions:
         if not self._subscriptions:
             return
 
-        for subscription in self._subscriptions:
+        # a worker takes itself off the list when it is closed
+        for subscription in list(self._subscriptions):
             subscription.close()
 
     def drop_connection(self, name: str, database: Optional[str] = None) -> None:
