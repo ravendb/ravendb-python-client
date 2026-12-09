@@ -1,8 +1,13 @@
 # todo: DatabaseChanges class
+from __future__ import annotations
+
+import datetime
+import math
 import time
-from typing import Callable, TYPE_CHECKING, Optional
+from typing import Any, Callable, Dict, List, TYPE_CHECKING, Optional, Union
 
 from ravendb.documents.operations.definitions import OperationExceptionResult
+from ravendb.documents.operations.patch import PatchStatus
 from ravendb.exceptions.exception_dispatcher import ExceptionDispatcher
 from ravendb.http.raven_command import RavenCommand
 from ravendb.primitives.exceptions import OperationCancelledException
@@ -40,15 +45,16 @@ class Operation:
     ) -> RavenCommand[dict]:
         return GetOperationStateOperation.GetOperationStateCommand(self.__key, node_tag)
 
-    def wait_for_completion(self) -> None:
-        """Blocks until the operation finishes."""
-        self._wait_for_completion_result()
+    def wait_for_completion(self, timeout: Optional[datetime.timedelta] = None) -> None:
+        """Blocks until the operation finishes. Given a timeout, raises TimeoutError once it runs out."""
+        self._wait_for_completion_result(timeout)
 
-    def _wait_for_completion_result(self) -> Optional[dict]:
+    def _wait_for_completion_result(self, timeout: Optional[datetime.timedelta] = None) -> Optional[dict]:
         """
         The same wait, handing back the result the server reported. Kept separate so
         wait_for_completion goes on returning nothing, which is what callers expect.
         """
+        deadline = None if timeout is None else time.monotonic() + timeout.total_seconds()
         while True:
             status = self.fetch_operations_status()
             operation_status = status.get("Status")
@@ -67,4 +73,87 @@ class Operation:
                 )
                 raise ExceptionDispatcher.get(schema, exception_result.status_code)
 
-            time.sleep(0.5)
+            remaining = math.inf if deadline is None else deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"Did not get a reply for operation '{self.__key}'.")
+
+            time.sleep(min(0.5, remaining))
+
+
+class BulkOperationResult:
+    """
+    What a delete or patch by query did. Read it off the finished operation:
+
+        operation = store.operations.send_async(DeleteByQueryOperation("from Orders where Freight > 100"))
+        result = operation.wait_for_completion()
+        print(result.total)
+
+    The details hold one entry per document, and only when QueryOperationOptions.retrieve_details asked for them.
+    """
+
+    class PatchDetails:
+        def __init__(
+            self,
+            id_: Optional[str] = None,
+            change_vector: Optional[str] = None,
+            status: Optional[PatchStatus] = None,
+        ):
+            self.id = id_
+            self.change_vector = change_vector
+            self.status = status
+
+        @classmethod
+        def from_json(cls, json_dict: Dict[str, Any]) -> BulkOperationResult.PatchDetails:
+            return cls(json_dict["Id"], json_dict["ChangeVector"], PatchStatus(json_dict["Status"]))
+
+    class DeleteDetails:
+        def __init__(self, id_: Optional[str] = None, etag: Optional[int] = None):
+            self.id = id_
+            self.etag = etag
+
+        @classmethod
+        def from_json(cls, json_dict: Dict[str, Any]) -> BulkOperationResult.DeleteDetails:
+            return cls(json_dict["Id"], json_dict["Etag"])
+
+    def __init__(
+        self,
+        total: int = 0,
+        documents_processed: int = 0,
+        attachments_processed: int = 0,
+        counters_processed: int = 0,
+        time_series_processed: int = 0,
+        query: Optional[str] = None,
+        message: Optional[str] = None,
+        details: Optional[List[Union[BulkOperationResult.PatchDetails, BulkOperationResult.DeleteDetails]]] = None,
+    ):
+        self.total = total
+        self.documents_processed = documents_processed
+        self.attachments_processed = attachments_processed
+        self.counters_processed = counters_processed
+        self.time_series_processed = time_series_processed
+        self.query = query
+        self.message = message
+        self.details = details if details is not None else []
+
+    @classmethod
+    def from_json(cls, json_dict: Dict[str, Any]) -> BulkOperationResult:
+        return cls(
+            json_dict["Total"],
+            json_dict.get("DocumentsProcessed", 0),
+            json_dict.get("AttachmentsProcessed", 0),
+            json_dict.get("CountersProcessed", 0),
+            json_dict.get("TimeSeriesProcessed", 0),
+            json_dict.get("Query"),
+            json_dict.get("Message"),
+            [
+                (cls.PatchDetails if "Status" in detail else cls.DeleteDetails).from_json(detail)
+                for detail in json_dict.get("Details") or []
+            ],
+        )
+
+
+class BulkOperation(Operation):
+    """A delete or patch by query, whose result is a typed BulkOperationResult."""
+
+    def wait_for_completion(self, timeout: Optional[datetime.timedelta] = None) -> BulkOperationResult:
+        return BulkOperationResult.from_json(self._wait_for_completion_result(timeout))

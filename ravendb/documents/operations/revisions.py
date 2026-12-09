@@ -15,7 +15,6 @@ from ravendb.documents.operations.definitions import (
     VoidOperation,
 )
 from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
-from ravendb.util.util import RaftIdGenerator
 from ravendb.http.topology import RaftCommand
 from ravendb.documents.session.entity_to_json import EntityToJsonStatic
 from ravendb.documents.conventions import DocumentConventions
@@ -219,9 +218,6 @@ class ConfigureRevisionsOperation(MaintenanceOperation[ConfigureRevisionsOperati
                 self._throw_invalid_response()
 
             self.result = ConfigureRevisionsOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator().new_id()
 
 
 class RevisionsOperationContinuationParameters:
@@ -449,9 +445,6 @@ class DeleteRevisionsOperation(MaintenanceOperation["DeleteRevisionsOperation.Re
                 self._throw_invalid_response()
             self.result = DeleteRevisionsOperation.Result.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator().new_id()
-
 
 class RevertRevisionsByIdOperation(VoidOperation):
     """Reverts one or more documents to a specific revision identified by its change-vector."""
@@ -548,6 +541,3 @@ class ConfigureRevisionsBinCleanerOperation(MaintenanceOperation[ConfigureRevisi
             if response is None:
                 self._throw_invalid_response()
             self.result = ConfigureRevisionsBinCleanerOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator().new_id()

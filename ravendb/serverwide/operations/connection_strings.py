@@ -16,7 +16,6 @@ from ravendb.http.topology import RaftCommand
 from ravendb.serverwide.operations.common import ServerOperation
 from ravendb.serverwide.server_operation_executor import ConnectionStringType
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -252,9 +251,6 @@ class PutServerWideConnectionStringOperation(ServerOperation[PutServerWideConnec
 
             self.result = PutServerWideConnectionStringResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class RemoveServerWideConnectionStringResult:
     def __init__(self, raft_command_index: Optional[int] = None):
@@ -308,6 +304,3 @@ class RemoveServerWideConnectionStringOperation(ServerOperation[RemoveServerWide
                 self._throw_invalid_response()
 
             self.result = RemoveServerWideConnectionStringResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

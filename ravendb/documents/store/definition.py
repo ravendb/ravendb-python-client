@@ -238,21 +238,27 @@ class DocumentStoreBase:
         self.__after_conversion_to_entity.remove(event)
 
     def add_on_before_request(self, event: Callable[[BeforeRequestEventArgs], None]):
+        self.__assert_not_initialized("on_before_request")
         self.__on_before_request.append(event)
 
     def remove_on_before_request(self, event: Callable[[BeforeRequestEventArgs], None]):
+        self.__assert_not_initialized("on_before_request")
         self.__on_before_request.remove(event)
 
     def add_on_succeed_request(self, event: Callable[[SucceedRequestEventArgs], None]):
+        self.__assert_not_initialized("on_succeed_request")
         self.__on_succeed_request.append(event)
 
     def remove_on_succeed_request(self, event: Callable[[SucceedRequestEventArgs], None]):
+        self.__assert_not_initialized("on_succeed_request")
         self.__on_succeed_request.remove(event)
 
     def add_on_failed_request(self, event: Callable[[FailedRequestEventArgs], None]):
+        self.__assert_not_initialized("on_failed_request")
         self.__on_failed_request.append(event)
 
     def remove_on_failed_request(self, event: Callable[[FailedRequestEventArgs], None]):
+        self.__assert_not_initialized("on_failed_request")
         self.__on_failed_request.remove(event)
 
     def register_events_for_session(self, session: InMemoryDocumentSessionOperations):
@@ -471,7 +477,7 @@ class DocumentStore(DocumentStoreBase):
                 self.trust_store_path,
                 self.thread_pool_executor,
             )
-            # todo: register events
+            self.register_events_for_request_executor(request_executor)
             return request_executor
 
         def __create_request_executor_for_single_node() -> RequestExecutor:
@@ -483,8 +489,7 @@ class DocumentStore(DocumentStoreBase):
                 self.trust_store_path,
                 self.thread_pool_executor,
             )
-            # todo: register events
-
+            self.register_events_for_request_executor(for_single_node)
             return for_single_node
 
         executor = (
@@ -504,6 +509,8 @@ class DocumentStore(DocumentStoreBase):
     def execute_indexes(self, tasks: "List[AbstractIndexCreationTask]", database: Optional[str] = None) -> None:
         self.assert_initialized()
         indexes_to_add = IndexCreation.create_indexes_to_add(tasks, self.conventions)
+        if not indexes_to_add:
+            return
 
         self.maintenance.for_database(self.get_effective_database(database)).send(PutIndexesOperation(*indexes_to_add))
 

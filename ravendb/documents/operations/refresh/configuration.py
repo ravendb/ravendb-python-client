@@ -5,7 +5,6 @@ from typing import Optional, TYPE_CHECKING, Dict
 import requests
 from ravendb.http.topology import RaftCommand
 from ravendb.documents.operations.definitions import MaintenanceOperation
-from ravendb.util.util import RaftIdGenerator
 from ravendb.http.raven_command import RavenCommand
 
 if TYPE_CHECKING:
@@ -59,6 +58,3 @@ class ConfigureRefreshOperation(MaintenanceOperation[ConfigureRefreshOperationRe
                 self._throw_invalid_response()
 
             self.result = ConfigureRefreshOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

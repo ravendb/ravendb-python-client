@@ -6,7 +6,6 @@ import requests
 
 from ravendb import RavenCommand, RaftCommand, ServerNode
 from ravendb.documents.operations.definitions import MaintenanceOperation
-from ravendb.util.util import RaftIdGenerator
 from ravendb.serverwide.server_operation_executor import ConnectionStringType
 
 
@@ -52,6 +51,3 @@ class RemoveConnectionStringByNameOperation(MaintenanceOperation[RemoveConnectio
                 self._throw_invalid_response()
 
             self.result = RemoveConnectionStringByNameResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

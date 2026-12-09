@@ -41,7 +41,6 @@ from ravendb.documents.operations.definitions import MaintenanceOperation
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -80,9 +79,6 @@ class AddCdcSinkOperation(MaintenanceOperation[AddCdcSinkOperationResult]):
 
             self.result = AddCdcSinkOperationResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class UpdateCdcSinkOperation(MaintenanceOperation[UpdateCdcSinkOperationResult]):
     """Updates an existing CDC Sink task."""
@@ -118,9 +114,6 @@ class UpdateCdcSinkOperation(MaintenanceOperation[UpdateCdcSinkOperationResult])
                 self._throw_invalid_response()
 
             self.result = UpdateCdcSinkOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 __all__ = [

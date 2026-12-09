@@ -93,5 +93,5 @@ class ServerNode:
         self.__last_server_version_check = 0
 
     def discard_server_version(self) -> None:
-        self.__last_server_version_check = None
+        self.__last_server_version = None
         self.__last_server_version_check = 0

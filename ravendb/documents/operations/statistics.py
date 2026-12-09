@@ -292,6 +292,99 @@ class GetDetailedStatisticsOperation(MaintenanceOperation[DetailedDatabaseStatis
             return True
 
 
+class EssentialIndexInformation:
+    def __init__(
+        self,
+        name: Optional[str] = None,
+        lock_mode: Optional[IndexLockMode] = None,
+        priority: Optional[IndexPriority] = None,
+        index_type: Optional[IndexType] = None,
+        source_type: Optional[IndexSourceType] = None,
+    ):
+        self.name = name
+        self.lock_mode = lock_mode
+        self.priority = priority
+        self.type = index_type
+        self.source_type = source_type
+
+    @classmethod
+    def from_json(cls, json_dict: Dict[str, Any]) -> EssentialIndexInformation:
+        return cls(
+            json_dict["Name"],
+            IndexLockMode(json_dict["LockMode"]),
+            IndexPriority(json_dict["Priority"]),
+            IndexType(json_dict["Type"]),
+            IndexSourceType(json_dict["SourceType"]),
+        )
+
+
+class EssentialDatabaseStatistics:
+    def __init__(
+        self,
+        count_of_indexes: Optional[int] = None,
+        count_of_documents: Optional[int] = None,
+        count_of_revision_documents: Optional[int] = None,
+        count_of_documents_conflicts: Optional[int] = None,
+        count_of_tombstones: Optional[int] = None,
+        count_of_conflicts: Optional[int] = None,
+        count_of_attachments: Optional[int] = None,
+        count_of_counter_entries: Optional[int] = None,
+        count_of_time_series_segments: Optional[int] = None,
+        indexes: Optional[List[EssentialIndexInformation]] = None,
+    ):
+        self.count_of_indexes = count_of_indexes
+        self.count_of_documents = count_of_documents
+        self.count_of_revision_documents = count_of_revision_documents
+        self.count_of_documents_conflicts = count_of_documents_conflicts
+        self.count_of_tombstones = count_of_tombstones
+        self.count_of_conflicts = count_of_conflicts
+        self.count_of_attachments = count_of_attachments
+        self.count_of_counter_entries = count_of_counter_entries
+        self.count_of_time_series_segments = count_of_time_series_segments
+        self.indexes = indexes
+
+    @classmethod
+    def from_json(cls, json_dict: Dict[str, Any]) -> EssentialDatabaseStatistics:
+        return cls(
+            json_dict["CountOfIndexes"],
+            json_dict["CountOfDocuments"],
+            json_dict["CountOfRevisionDocuments"],
+            json_dict["CountOfDocumentsConflicts"],
+            json_dict["CountOfTombstones"],
+            json_dict["CountOfConflicts"],
+            json_dict["CountOfAttachments"],
+            json_dict["CountOfCounterEntries"],
+            json_dict["CountOfTimeSeriesSegments"],
+            [EssentialIndexInformation.from_json(index) for index in json_dict["Indexes"]],
+        )
+
+
+class GetEssentialStatisticsOperation(MaintenanceOperation[EssentialDatabaseStatistics]):
+    """
+    The counts of documents and their extensions, and the definition basics of every index.
+    It skips what GetStatisticsOperation has to work for, such as index staleness and sizes on disk.
+    """
+
+    def get_command(self, conventions: "DocumentConventions") -> RavenCommand[EssentialDatabaseStatistics]:
+        return self.GetEssentialStatisticsCommand()
+
+    class GetEssentialStatisticsCommand(RavenCommand[EssentialDatabaseStatistics]):
+        def __init__(self):
+            super().__init__(EssentialDatabaseStatistics)
+
+        def create_request(self, node: ServerNode) -> requests.Request:
+            return requests.Request("GET", f"{node.url}/databases/{node.database}/stats/essential")
+
+        def set_response(self, response: Optional[str], from_cache: bool) -> None:
+            if response is None:
+                self._throw_invalid_response()
+
+            self.result = EssentialDatabaseStatistics.from_json(json.loads(response))
+
+        def is_read_request(self) -> bool:
+            return True
+
+
 class CollectionDetails:
     def __init__(
         self,

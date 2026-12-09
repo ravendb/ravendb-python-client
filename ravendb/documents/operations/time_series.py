@@ -15,7 +15,6 @@ from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
 from ravendb.documents.operations.definitions import MaintenanceOperation, IOperation, VoidOperation
 from ravendb.primitives.time_series import TimeValue
 from ravendb.tools.utils import Utils, CaseInsensitiveDict
-from ravendb.util.util import RaftIdGenerator
 from ravendb.documents.conventions import DocumentConventions
 
 if TYPE_CHECKING:
@@ -227,9 +226,6 @@ class ConfigureTimeSeriesPolicyOperation(MaintenanceOperation[ConfigureTimeSerie
                 self._throw_invalid_response()
             self.result = ConfigureTimeSeriesOperationResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class ConfigureRawTimeSeriesPolicyOperation(ConfigureTimeSeriesPolicyOperation):
     def __init__(self, collection: str, config: RawTimeSeriesPolicy):
@@ -304,9 +300,6 @@ class ConfigureTimeSeriesValueNamesOperation(MaintenanceOperation[ConfigureTimeS
 
             self.result = ConfigureTimeSeriesOperationResult.from_json(json.loads(response))
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class RemoveTimeSeriesPolicyOperation(MaintenanceOperation[ConfigureTimeSeriesOperationResult]):
     def __init__(self, collection: str, name: str):
@@ -345,9 +338,6 @@ class RemoveTimeSeriesPolicyOperation(MaintenanceOperation[ConfigureTimeSeriesOp
                 self._throw_invalid_response()
 
             self.result = ConfigureTimeSeriesOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class TimeSeriesOperation:
@@ -781,6 +771,3 @@ class ConfigureTimeSeriesOperation(MaintenanceOperation[ConfigureTimeSeriesOpera
                 self._throw_invalid_response()
 
             self.result = ConfigureTimeSeriesOperationResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

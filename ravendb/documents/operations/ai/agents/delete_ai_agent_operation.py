@@ -7,6 +7,7 @@ from ravendb.documents.operations.definitions import MaintenanceOperation
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.http.raven_command import RavenCommand
 from ravendb.http.server_node import ServerNode
+from ravendb.http.topology import RaftCommand
 import requests
 from ravendb.documents.operations.ai.agents.add_or_update_ai_agent_operation import AiAgentConfigurationResult
 
@@ -21,7 +22,7 @@ class DeleteAiAgentOperation(MaintenanceOperation[AiAgentConfigurationResult]):
         return DeleteAiAgentCommand(self._identifier)
 
 
-class DeleteAiAgentCommand(RavenCommand[AiAgentConfigurationResult]):
+class DeleteAiAgentCommand(RavenCommand[AiAgentConfigurationResult], RaftCommand):
     def __init__(self, identifier: str):
         super().__init__(AiAgentConfigurationResult)
         self._identifier = identifier
@@ -42,9 +43,3 @@ class DeleteAiAgentCommand(RavenCommand[AiAgentConfigurationResult]):
 
         response_json = json.loads(response)
         self.result = AiAgentConfigurationResult.from_json(response_json)
-
-    def get_raft_unique_request_id(self) -> str:
-        # Generate a unique ID for Raft operations
-        import uuid
-
-        return str(uuid.uuid4())

@@ -11,7 +11,6 @@ from ravendb.http.topology import RaftCommand
 from ravendb.documents.operations.definitions import MaintenanceOperation
 from ravendb.serverwide.operations.common import ModifyOngoingTaskResult
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 from ravendb.http.raven_command import RavenCommand
 from ravendb.documents.operations.replication.definitions import PullReplicationMode
 
@@ -698,9 +697,6 @@ class ToggleOngoingTaskStateOperation(MaintenanceOperation[ModifyOngoingTaskResu
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class DeleteOngoingTaskOperation(MaintenanceOperation[ModifyOngoingTaskResult]):
     """Operation to delete an ongoing task."""
@@ -735,9 +731,6 @@ class DeleteOngoingTaskOperation(MaintenanceOperation[ModifyOngoingTaskResult]):
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetOngoingTaskInfoOperation(

@@ -7,7 +7,6 @@ from ravendb.documents.indexes.analysis.definitions import AnalyzerDefinition
 from ravendb.http.raven_command import VoidRavenCommand
 from ravendb.serverwide.operations.common import VoidServerOperation
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -54,9 +53,6 @@ class PutServerWideAnalyzersOperation(VoidServerOperation):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class DeleteServerWideAnalyzerOperation(VoidServerOperation):
     def __init__(self, analyzer_name: str):
@@ -80,6 +76,3 @@ class DeleteServerWideAnalyzerOperation(VoidServerOperation):
 
         def create_request(self, node: ServerNode) -> requests.Request:
             return requests.Request("DELETE", f"{node.url}/admin/analyzers?name={Utils.quote_key(self._analyzer_name)}")
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

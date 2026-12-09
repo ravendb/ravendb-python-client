@@ -10,7 +10,6 @@ from ravendb.documents.operations.definitions import VoidMaintenanceOperation, M
 from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
 from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -72,9 +71,6 @@ class PutClientConfigurationOperation(VoidMaintenanceOperation):
                 "PUT", f"{node.url}/databases/{node.database}/admin/configuration/client", data=self.__configuration
             )
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class PutServerWideClientConfigurationOperation(VoidServerOperation):
     def __init__(self, config: ClientConfiguration):
@@ -98,9 +94,6 @@ class PutServerWideClientConfigurationOperation(VoidServerOperation):
 
         def create_request(self, node: ServerNode) -> requests.Request:
             return requests.Request("PUT", f"{node.url}/admin/configuration/client", data=self.__configuration)
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetServerWideClientConfigurationOperation(ServerOperation[ClientConfiguration]):

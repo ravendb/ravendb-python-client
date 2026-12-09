@@ -9,7 +9,6 @@ from ravendb.documents.smuggler.common import DatabaseItemType
 from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
 from ravendb.http.server_node import ServerNode
 from ravendb.serverwide.operations.common import ServerOperation
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -60,6 +59,3 @@ class CreateSampleDataOperation(VoidMaintenanceOperation):
             url = f"{node.url}/databases/{node.database}/studio/sample-data"
             url += f"?{'&'.join([f'operateOnTypes={x.value}' for x in self._operate_on_types])}"
             return requests.Request("POST", url)
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

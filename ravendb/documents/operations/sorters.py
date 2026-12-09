@@ -6,7 +6,6 @@ from ravendb import SorterDefinition, RaftCommand, ServerNode
 from ravendb.documents.operations.definitions import VoidMaintenanceOperation
 from ravendb.http.raven_command import VoidRavenCommand
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -48,9 +47,6 @@ class PutSortersOperation(VoidMaintenanceOperation):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class DeleteSorterOperation(VoidMaintenanceOperation):
     def __init__(self, sorter_name: str = None):
@@ -73,6 +69,3 @@ class DeleteSorterOperation(VoidMaintenanceOperation):
         def create_request(self, node: ServerNode) -> requests.Request:
             url = f"{node.url}/databases/{node.database}/admin/sorters?name={Utils.quote_key(self._sorter_name)}"
             return requests.Request("DELETE", url)
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

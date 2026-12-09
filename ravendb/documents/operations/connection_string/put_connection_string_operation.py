@@ -6,7 +6,6 @@ import requests
 from ravendb import ConnectionString, RavenCommand, ServerNode, RaftCommand
 from ravendb.documents.conventions import DocumentConventions
 from ravendb.documents.operations.definitions import MaintenanceOperation
-from ravendb.util.util import RaftIdGenerator
 
 
 class PutConnectionStringResult:
@@ -57,6 +56,3 @@ class PutConnectionStringOperation(MaintenanceOperation[PutConnectionStringResul
                 self._throw_invalid_response()
 
             self.result = PutConnectionStringResult.from_json(json.loads(response))
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

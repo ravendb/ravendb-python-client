@@ -5,7 +5,6 @@ from typing import List, TYPE_CHECKING, Optional, Tuple
 import requests
 
 from ravendb.exceptions import exceptions
-from ravendb.exceptions.exceptions import ErrorResponseException
 from ravendb.documents.indexes.definitions import (
     IndexDefinition,
     IndexErrors,
@@ -18,7 +17,6 @@ from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
 from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
 from ravendb.tools.utils import Utils
-from ravendb.util.util import RaftIdGenerator
 from ravendb.documents.indexes.stats import IndexStats
 
 if TYPE_CHECKING:
@@ -53,9 +51,6 @@ class PutIndexesOperation(MaintenanceOperation):
                     raise ValueError("None Index name is not valid")
                 self.indexes_to_add.append(index_definition.to_json())
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
         def is_read_request(self) -> bool:
             return False
 
@@ -67,9 +62,9 @@ class PutIndexesOperation(MaintenanceOperation):
             return request
 
         def set_response(self, response: str, from_cache: bool) -> None:
+            if response is None:
+                self._throw_invalid_response()
             self.result = json.loads(response)  # todo: PutIndexResult instead of dict
-            if "Error" in response:
-                raise ErrorResponseException(response["Error"])
 
 
 class GetIndexNamesOperation(MaintenanceOperation):
@@ -130,9 +125,6 @@ class DeleteIndexOperation(VoidMaintenanceOperation):
                 f"{server_node.url}/databases/{server_node.database}/indexes?name={Utils.quote_key(self.__index_name)}",
             )
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class DisableIndexOperation(VoidMaintenanceOperation):
     def __init__(self, index_name: str, cluster_wide: bool = False):
@@ -161,9 +153,6 @@ class DisableIndexOperation(VoidMaintenanceOperation):
                 f"&clusterWide={self.__cluster_wide}",
             )
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class EnableIndexOperation(VoidMaintenanceOperation):
     def __init__(self, index_name: str, cluster_wide: bool = False):
@@ -176,7 +165,7 @@ class EnableIndexOperation(VoidMaintenanceOperation):
     def get_command(self, conventions) -> VoidRavenCommand:
         return self.__EnableIndexCommand(self.__index_name, self.__cluster_wide)
 
-    class __EnableIndexCommand(VoidRavenCommand):
+    class __EnableIndexCommand(VoidRavenCommand, RaftCommand):
         def __init__(self, index_name: str, cluster_wide: bool):
             if index_name is None:
                 raise ValueError("index_name cannot be None")
@@ -191,9 +180,6 @@ class EnableIndexOperation(VoidMaintenanceOperation):
                 f"/enable?name={Utils.escape(self.__index_name, False, False)}"
                 f"&clusterWide={self.__cluster_wide}",
             )
-
-        def raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class StopIndexingOperation(VoidMaintenanceOperation):
@@ -440,10 +426,12 @@ class GetIndexesOperation(MaintenanceOperation[List[IndexDefinition]]):
             return requests.Request(
                 "GET",
                 f"{server_node.url}/databases/{server_node.database}"
-                f"/indexes?start={self.__start}&pageSize{self.__page_size} ",
+                f"/indexes?start={self.__start}&pageSize={self.__page_size}",
             )
 
         def set_response(self, response: str, from_cache: bool) -> None:
+            if response is None:
+                self._throw_invalid_response()
             response = json.loads(response)["Results"]
             result = []
             for index in response:
@@ -501,7 +489,7 @@ class SetIndexesLockOperation(VoidMaintenanceOperation):
 
     def __filter_auto_indexes(self):
         for name in self.__index_names:
-            if name.startswith("auto/"):
+            if name.lower().startswith("auto/"):
                 raise ValueError("Index list contains Auto-Indexes. Lock Mode is not set for Auto-Indexes")
 
     class __SetIndexesLockCommand(VoidRavenCommand, RaftCommand):
@@ -512,9 +500,6 @@ class SetIndexesLockOperation(VoidMaintenanceOperation):
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
         def create_request(self, server_node):
             request = requests.Request("POST")
@@ -548,9 +533,6 @@ class SetIndexesPriorityOperation(VoidMaintenanceOperation):
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class GetTermsOperation(MaintenanceOperation[List[str]]):
@@ -614,18 +596,7 @@ class IndexHasChangedOperation(MaintenanceOperation[bool]):
         def create_request(self, server_node: ServerNode) -> requests.Request:
             request = requests.Request("POST")
             request.url = f"{server_node.url}/databases/{server_node.database}/indexes/has-changed"
-            request.data = {
-                "Configuration": self.__index.configuration,
-                "Fields": self.__index.fields,
-                "LockMode": self.__index.lock_mode,
-                "Maps": self.__index.maps,
-                "Name": self.__index.name,
-                "OutputReduceToCollection": self.__index.output_reduce_to_collection,
-                "Priority": self.__index.priority,
-                "Reduce": self.__index.reduce,
-                "SourceType": self.__index.source_type,
-                "Type": self.__index.type,
-            }
+            request.data = self.__index.to_json()
             return request
 
         def set_response(self, response: str, from_cache: bool) -> None:

@@ -11,6 +11,7 @@ from ravendb.exceptions.compilation import CompilationException
 from ravendb.exceptions.documents.compilation import IndexCompilationException
 from ravendb.exceptions.documents.bulkinsert import BulkInsertAbortedException, BulkInsertProtocolViolationException
 from ravendb.exceptions.documents.indexes import IndexDoesNotExistException
+from ravendb.exceptions.exceptions import DatabaseDoesNotExistException
 from ravendb.exceptions.raven_exceptions import (
     AiAgentParameterCollisionException,
     AiException,
@@ -62,6 +63,8 @@ _EXCEPTION_MAP: dict = {
     "IndexDoesNotExistException": IndexDoesNotExistException,
     "BulkInsertAbortedException": BulkInsertAbortedException,
     "BulkInsertProtocolViolationException": BulkInsertProtocolViolationException,
+    # database
+    "DatabaseDoesNotExistException": DatabaseDoesNotExistException,
     # compilation
     "CompilationException": CompilationException,
     "IndexCompilationException": IndexCompilationException,

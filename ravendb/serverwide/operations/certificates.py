@@ -13,7 +13,6 @@ from ravendb.http.server_node import ServerNode
 from ravendb.http.topology import RaftCommand
 from ravendb.serverwide.operations.common import ServerOperation, VoidServerOperation
 from ravendb.tools.utils import CaseInsensitiveDict, Utils
-from ravendb.util.util import RaftIdGenerator
 
 if TYPE_CHECKING:
     from ravendb.documents.conventions import DocumentConventions
@@ -293,9 +292,6 @@ class CreateClientCertificateOperation(ServerOperation[CertificateRawData]):
             except Exception as e:
                 self._throw_invalid_response(e)
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class GetCertificatesResponse:
     def __init__(self, results: List[CertificateDefinition]):
@@ -469,9 +465,6 @@ class DeleteCertificateOperation(VoidServerOperation):
             url = f"{server_node.url}/admin/certificates?thumbprint={self.__thumbprint}"
             return requests.Request("DELETE", url)
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class PutClientCertificateOperation(VoidServerOperation):
     def __init__(
@@ -525,9 +518,6 @@ class PutClientCertificateOperation(VoidServerOperation):
             }
 
             return request
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class EditClientCertificateOperation(VoidServerOperation):
@@ -608,9 +598,6 @@ class EditClientCertificateOperation(VoidServerOperation):
 
             return request
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class ReplaceClusterCertificateOperation(VoidServerOperation):
     def __init__(self, cert_bytes: bytes, replace_immediately: bool):
@@ -659,6 +646,3 @@ class ReplaceClusterCertificateOperation(VoidServerOperation):
             request = requests.Request("POST", url)
             request.data = json.loads(json.dumps({"Certificate": base64.b64encode(self.__cert_bytes).decode("utf-8")}))
             return request
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

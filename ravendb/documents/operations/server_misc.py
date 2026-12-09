@@ -7,7 +7,6 @@ import requests
 
 from ravendb import RavenCommand, RaftCommand, ServerNode
 from ravendb.serverwide.operations.common import ServerOperation, T
-from ravendb.util.util import RaftIdGenerator
 
 
 class DisableDatabaseToggleResult:
@@ -95,6 +94,3 @@ class ToggleDatabasesStateOperation(ServerOperation[DisableDatabaseToggleResult]
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

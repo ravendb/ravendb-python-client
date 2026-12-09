@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import http
-from typing import Union, Optional, TYPE_CHECKING, TypeVar
+from typing import Union, Optional, TYPE_CHECKING, TypeVar, overload
 
 from ravendb.documents.session.entity_to_json import EntityToJsonStatic
-from ravendb.documents.operations.patch import PatchOperation, PatchStatus
+from ravendb.documents.operations.misc import DeleteByQueryOperation
+from ravendb.documents.operations.patch import PatchByQueryOperation, PatchOperation, PatchStatus
 from ravendb.documents.operations.definitions import (
     IOperation,
     OperationIdResult,
@@ -12,7 +13,7 @@ from ravendb.documents.operations.definitions import (
     VoidMaintenanceOperation,
     MaintenanceOperation,
 )
-from ravendb.documents.operations.operation import Operation
+from ravendb.documents.operations.operation import BulkOperation, Operation
 from ravendb.documents.session.misc import SessionInfo
 from ravendb.serverwide.server_operation_executor import ServerOperationExecutor
 
@@ -46,11 +47,18 @@ class OperationExecutor:
         self._request_executor.execute_command(command, session_info)
         return None if isinstance(operation, VoidOperation) else command.result
 
+    @overload
+    def send_async(self, operation: Union[DeleteByQueryOperation, PatchByQueryOperation]) -> BulkOperation: ...
+
+    @overload
+    def send_async(self, operation: IOperation[OperationIdResult]) -> Operation: ...
+
     def send_async(self, operation: IOperation[OperationIdResult]) -> Operation:
         command = operation.get_command(self._store, self._request_executor.conventions, self._request_executor.cache)
         self._request_executor.execute_command(command)
         node = command.selected_node_tag if command.selected_node_tag else command.result.operation_node_tag
-        return Operation(
+        by_query = isinstance(operation, (DeleteByQueryOperation, PatchByQueryOperation))
+        return (BulkOperation if by_query else Operation)(
             self._request_executor,
             lambda: None,
             self._request_executor.conventions,

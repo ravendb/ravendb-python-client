@@ -13,7 +13,6 @@ from ravendb.serverwide.database_record import DatabaseRecordWithEtag, DatabaseR
 from ravendb.serverwide.misc import DatabaseTopology
 from ravendb.tools.utils import Utils
 from ravendb.http.raven_command import RavenCommand, VoidRavenCommand
-from ravendb.util.util import RaftIdGenerator
 from ravendb.http.topology import RaftCommand
 
 if TYPE_CHECKING:
@@ -142,8 +141,7 @@ class CreateDatabaseOperation(ServerOperation):
 
         def create_request(self, node: ServerNode) -> requests.Request:
             url = (
-                f"{node.url}/admin/databases?name={self.__database_name}"
-                f"&replicationFactor={self.__replication_factor}&?raft-request-id={self.get_raft_unique_request_id}"
+                f"{node.url}/admin/databases?name={self.__database_name}&replicationFactor={self.__replication_factor}"
             )
 
             request = requests.Request("PUT")
@@ -163,10 +161,6 @@ class CreateDatabaseOperation(ServerOperation):
 
         def is_read_request(self) -> bool:
             return False
-
-        @property
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
 
 
 class DeleteDatabaseResult:
@@ -239,13 +233,8 @@ class DeleteDatabaseOperation(ServerOperation[DeleteDatabaseResult]):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
         def create_request(self, node: ServerNode) -> requests.Request:
-            request = requests.Request(
-                "DELETE", f"{node.url}/admin/databases?raft-request-id={self.get_raft_unique_request_id()}"
-            )
+            request = requests.Request("DELETE", f"{node.url}/admin/databases")
             request.headers["Content-type"] = "application/json"
             request.data = self.__parameters.to_json()
             return request
@@ -412,9 +401,6 @@ class ReorderDatabaseMembersOperation(VoidServerOperation):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class PromoteDatabaseNodeOperation(ServerOperation[DatabasePutResult]):
     def __init__(self, database_name: str = None, node: str = None):
@@ -450,9 +436,6 @@ class PromoteDatabaseNodeOperation(ServerOperation[DatabasePutResult]):
         def is_read_request(self) -> bool:
             return False
 
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()
-
 
 class AddDatabaseNodeOperation(ServerOperation[DatabasePutResult]):
     def __init__(self, database_name: str, node: str = None):
@@ -463,7 +446,7 @@ class AddDatabaseNodeOperation(ServerOperation[DatabasePutResult]):
     def get_command(self, conventions: "DocumentConventions") -> "AddDatabaseNodeOperation.AddDatabaseNodeCommand":
         return self.AddDatabaseNodeCommand(self._database_name, self._node)
 
-    class AddDatabaseNodeCommand(RavenCommand[DatabasePutResult]):
+    class AddDatabaseNodeCommand(RavenCommand[DatabasePutResult], RaftCommand):
         def __init__(self, database_name: str, node: Optional[str]):
             super().__init__(DatabasePutResult)
 
@@ -487,6 +470,3 @@ class AddDatabaseNodeOperation(ServerOperation[DatabasePutResult]):
 
         def is_read_request(self) -> bool:
             return False
-
-        def get_raft_unique_request_id(self) -> str:
-            return RaftIdGenerator.new_id()

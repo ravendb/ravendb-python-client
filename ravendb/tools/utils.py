@@ -942,7 +942,10 @@ class Utils(object):
 
     @staticmethod
     def entity_to_dict(entity, default_method) -> dict:
-        """Build the JSON-able form of an entity, matching json.loads(json.dumps(entity))."""
+        """
+        Build the JSON-able form of an entity, matching json.loads(json.dumps(entity)).
+        The one addition is an enum used as a dict key, which json refuses: it is written like an enum value.
+        """
         return Utils._to_json_value(entity, default_method, {})
 
     @staticmethod
@@ -971,7 +974,9 @@ class Utils(object):
         containers_in_progress[marker] = value
         try:
             return {
-                Utils._to_json_key(key): Utils._to_json_value(item, default_method, containers_in_progress)
+                Utils._to_json_key(key, default_method): Utils._to_json_value(
+                    item, default_method, containers_in_progress
+                )
                 for key, item in value.items()
             }
         finally:
@@ -989,7 +994,7 @@ class Utils(object):
             del containers_in_progress[marker]
 
     @staticmethod
-    def _to_json_key(key) -> str:
+    def _to_json_key(key, default_method) -> str:
         # mirrors the order in which json coerces object keys
         if type(key) is str:
             return key
@@ -1005,6 +1010,9 @@ class Utils(object):
             return "null"
         if isinstance(key, int):
             return int.__repr__(key)
+        if isinstance(key, Enum):
+            # json refuses an enum key, so it goes the way an enum value does
+            return Utils._to_json_key(default_method(key), default_method)
         raise TypeError(f"keys must be str, int, float, bool or None, not {type(key).__name__}")
 
     @staticmethod
