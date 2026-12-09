@@ -496,3 +496,19 @@ class TestBase(unittest.TestCase, RavenTestDriver):
         operation = ConfigureRevisionsOperation(revisions_configuration)
 
         return store.maintenance.send(operation)
+
+    @staticmethod
+    def setup_revisions_for_collection(
+        store: DocumentStore, collection: str, purge_on_delete: bool = False
+    ) -> ConfigureRevisionsOperationResult:
+        """
+        Turns revisions on for one collection and keeps all of them. A server without a license refuses the default
+        configuration that setup_revisions makes; this one it accepts.
+        """
+        collection_configuration = RevisionsCollectionConfiguration()
+        collection_configuration.purge_on_delete = purge_on_delete
+
+        revisions_configuration = RevisionsConfiguration()
+        revisions_configuration.collections = {collection: collection_configuration}
+
+        return store.maintenance.send(ConfigureRevisionsOperation(revisions_configuration))

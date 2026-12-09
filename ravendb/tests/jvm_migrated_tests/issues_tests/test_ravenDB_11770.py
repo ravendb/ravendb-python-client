@@ -25,7 +25,7 @@ class TestRavenDB11770(TestBase):
 
     def test_can_get_revisions_by_date(self):
         id_ = "users/1"
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
 
         with self.store.open_session() as session:
             session.store(Company(name="Fitzchak"), id_)

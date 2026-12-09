@@ -11,7 +11,7 @@ class TestRavenDB14724(TestBase):
         user = User("Raven")
         id_ = "user/1"
 
-        self.setup_revisions(self.store, True, 5)
+        self.setup_revisions_for_collection(self.store, "Users", purge_on_delete=True)
 
         with self.store.open_session() as session:
             session.store(user, id_)
@@ -42,7 +42,7 @@ class TestRavenDB14724(TestBase):
             session.store(user, id_)
             session.save_changes()
 
-            self.setup_revisions(self.store, True, 5)
+            self.setup_revisions_for_collection(self.store, "Users", purge_on_delete=True)
 
         with self.store.open_session() as session:
             user = session.load(id_, object_type=User)

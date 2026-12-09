@@ -1,3 +1,5 @@
+import os
+import unittest
 from threading import Event
 
 from ravendb.documents.subscriptions.options import SubscriptionWorkerOptions
@@ -9,13 +11,14 @@ class TestRevisionsSubscriptions(TestBase):
     def setUp(self):
         super(TestRevisionsSubscriptions, self).setUp()
 
+    @unittest.skipIf(os.environ.get("RAVENDB_LICENSE") is None, "Insufficient license permissions. Skipping on CI/CD.")
     def test_plain_revisions_subscriptions(self):
         name = self.store.subscriptions.create_for_revisions(User)
         self.assertEqual(
             "from 'Users' (Revisions = true) as doc", self.store.subscriptions.get_subscription_state(name).query
         )
 
-        self.setup_revisions(self.store, False, 5)
+        self.setup_revisions_for_collection(self.store, "Users")
         for version in ("first", "second", "third"):
             with self.store.open_session() as session:
                 session.store(User(name=version), "users/1")
