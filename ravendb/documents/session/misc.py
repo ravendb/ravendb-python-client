@@ -254,6 +254,18 @@ class DocumentsChanges:
     def field_full_name(self) -> str:
         return self.field_name if not self.field_path else f"{self.field_path}.{self.field_name}"
 
+    # what_changed used to give a change as a dict under these keys; code written for that still reads it
+    _DICT_KEYS = {
+        "old_value": "field_old_value",
+        "new_value": "field_new_value",
+        "change": "change",
+        "field_name": "field_name",
+        "field_path": "field_path",
+    }
+
+    def __getitem__(self, key: str) -> object:
+        return getattr(self, self._DICT_KEYS[key])
+
 
 class ResponseTimeInformation:
     class ResponseTimeItem:

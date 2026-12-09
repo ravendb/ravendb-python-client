@@ -1248,16 +1248,7 @@ class InMemoryDocumentSessionOperations:
         changes: Dict[str, List[DocumentsChanges]] = {}
         if not self._entity_changed(new_obj, doc_info, changes):
             return []
-        return [
-            DocumentsChanges(
-                field_old_value=d["old_value"],
-                field_new_value=d["new_value"],
-                change=d["change"],
-                field_name=d["field_name"],
-                field_path=d["field_path"],
-            )
-            for d in changes.get(doc_info.key, [])
-        ]
+        return changes.get(doc_info.key, [])
 
     def _get_tracked_entities(self) -> Dict[str, dict]:
         result = {}
