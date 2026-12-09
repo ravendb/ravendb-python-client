@@ -37,15 +37,10 @@ class GetDatabaseTopologyCommand(RavenCommand):
 
         try:
             parsed = json.loads(response)
-            # todo: replace with an initializer that knows nested object types
-            self.result: Topology = Utils.initialize_object(parsed, self._result_class, True)
-            if self.result is None or self.result.nodes is None:
+            if not isinstance(parsed, dict) or parsed.get("Nodes") is None:
                 self._throw_unexpected_topology_response(response)
-            node_list = []
-            for node in self.result.nodes:
-                node_list.append(Utils.initialize_object(node, ServerNode, True))
-            self.result.nodes = node_list
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            self.result: Topology = Topology.from_json(parsed)
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
             self._throw_unexpected_topology_response(response, e)
 
     def _throw_unexpected_topology_response(self, response: str, inner: Optional[Exception] = None) -> None:
