@@ -74,6 +74,19 @@ class DocumentSubscriptions:
         options = options or SubscriptionCreationOptions()
         return self.create_for_options(self.ensure_criteria(options, object_type, False), database)
 
+    def create_for_revisions(
+        self,
+        object_type: Type[_T],
+        options: Optional[SubscriptionCreationOptions] = None,
+        database: Optional[str] = None,
+    ) -> str:
+        """
+        Creates a subscription that sends the revisions of the documents of the given type. Each item is a pair of
+        the revision and the one before it; read them with a worker from get_subscription_worker_for_revisions.
+        """
+        options = options or SubscriptionCreationOptions()
+        return self.create_for_options(self.ensure_criteria(options, object_type, True), database)
+
     def ensure_criteria(self, criteria: SubscriptionCreationOptions, object_type: Type[_T], revisions: bool):
         if criteria is None:
             criteria = SubscriptionCreationOptions()

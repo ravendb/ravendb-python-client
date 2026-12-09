@@ -1183,7 +1183,7 @@ class SubscriptionBatch(Generic[_T]):
                                 self._object_type, key, current, self._request_executor.conventions
                             )
                         if previous:
-                            revision.previous = EntityToJsonStatic.convert_to_entity(
+                            revision.previous = EntityToJsonStatic.convert_to_entity_by_key(
                                 self._object_type, key, previous, self._request_executor.conventions
                             )
                         instance = revision
