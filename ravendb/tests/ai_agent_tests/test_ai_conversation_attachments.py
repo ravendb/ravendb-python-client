@@ -42,7 +42,21 @@ class TestRunConversationCommandMultipart(unittest.TestCase):
 
         keys = list(req.files.keys())
         # The server's MultipartReader is positional — order matters.
-        self.assertEqual(["body", "commands", "a.txt", "b.txt"], keys)
+        self.assertEqual(["body", "commands", "attachment_0", "attachment_1"], keys)
+        self.assertEqual(["a.txt", "b.txt"], [req.files[key][0] for key in keys[2:]])
+
+    def test_attachment_names_do_not_collide_with_sections_or_each_other(self):
+        puts = [
+            PutAttachmentCommandData("__this__", name, io.BytesIO(data), "text/plain", change_vector=None)
+            for name, data in [("body", b"1"), ("commands", b"2"), ("a.txt", b"3"), ("a.txt", b"4")]
+        ]
+
+        cmd = RunConversationCommand("agent-1", "chats/1", attachments_commands=puts)
+        req = cmd.create_request(_node())
+
+        self.assertIn("ActionResponses", json.loads(req.files["body"][1]))
+        self.assertEqual(4, len(json.loads(req.files["commands"][1])["Commands"]))
+        self.assertEqual([put.stream for put in puts], [part[1] for part in list(req.files.values())[2:]])
 
     def test_body_section_contains_attachment_commands(self):
         sa = io.BytesIO(b"x")
@@ -72,7 +86,7 @@ class TestRunConversationCommandMultipart(unittest.TestCase):
         ca = PutAttachmentCommandData("__this__", "a.txt", sa, "text/plain", change_vector=None)
         cmd = RunConversationCommand("agent-1", "chats/1", attachments_commands=[ca])
         req = cmd.create_request(_node())
-        stream_entry = req.files["a.txt"]
+        stream_entry = req.files["attachment_0"]
         # (filename, stream, content_type, headers)
         self.assertEqual("a.txt", stream_entry[0])
         self.assertIs(sa, stream_entry[1])

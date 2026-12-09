@@ -456,8 +456,10 @@ class RunConversationCommand(RavenCommand[ConversationResult[TSchema]]):
                 "body": (None, body, "application/json"),
                 "commands": (None, commands_payload, "application/json"),
             }
-            for put in self._put_attachments:
-                files[put.name] = (
+            # Part names only have to be unique: keyed by attachment name, an attachment called "body" or
+            # "commands" would replace those sections, and a repeated name would drop a stream.
+            for index, put in enumerate(self._put_attachments):
+                files[f"attachment_{index}"] = (
                     put.name,
                     put.stream,
                     put.content_type,
