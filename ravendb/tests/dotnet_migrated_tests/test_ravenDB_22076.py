@@ -227,6 +227,57 @@ class TestRavenDB22076(TestBase):
                 q17._to_string(),
             )
 
+    def test_for_document_sends_the_document_id(self):
+        with self.store.open_session() as session:
+            q1 = session.query(object_type=Dto).vector_search_with_field_for_document("VectorField", "docs/1-A")
+            self.assertEqual({"p0": "docs/1-A"}, q1._query_parameters)
+
+            q2 = session.query(object_type=Dto).vector_search_text_for_document("VectorField", "docs/2-A")
+            self.assertEqual({"p0": "docs/2-A"}, q2._query_parameters)
+
+    def test_for_document_query_finds_similar_documents(self):
+        with self.store.open_session() as session:
+            session.store(Dto(embedding_singles=[0.5, -1.0]), "dtos/1")
+            session.store(Dto(embedding_singles=[0.6, -0.9]), "dtos/2")
+            session.store(Dto(embedding_singles=[-0.5, 1.0]), "dtos/3")
+            session.save_changes()
+
+        DummyIndex().execute(self.store)
+        self.wait_for_indexing(self.store)
+
+        with self.store.open_session() as session:
+            results = list(
+                session.query_index_type(DummyIndex, Dto).vector_search_with_field_for_document(
+                    "Singles", "dtos/1", minimum_similarity=0.9
+                )
+            )
+            ids = sorted(session.advanced.get_document_id(result) for result in results)
+            self.assertEqual(["dtos/1", "dtos/2"], ids)
+
+    def test_vector_search_is_joined_to_preceding_clauses_with_and(self):
+        with self.store.open_session() as session:
+            q1 = session.query(object_type=Dto).where_equals("Name", "Chai").vector_search_text("Name", "tea")
+            self.assertEqual(
+                "from 'Dtoes' where Name = $p0 and vector.search(embedding.text(Name), $p1)", q1._to_string()
+            )
+
+            q2 = (
+                session.query(object_type=Dto)
+                .vector_search_text("Name", "tea")
+                .vector_search_text("Description", "green")
+            )
+            self.assertEqual(
+                "from 'Dtoes' where vector.search(embedding.text(Name), $p0) "
+                "and vector.search(embedding.text(Description), $p1)",
+                q2._to_string(),
+            )
+
+            # An explicit operator is kept as is, not doubled.
+            q3 = session.query(object_type=Dto).where_equals("Name", "Chai").or_else().vector_search_text("Name", "tea")
+            self.assertEqual(
+                "from 'Dtoes' where Name = $p0 or vector.search(embedding.text(Name), $p1)", q3._to_string()
+            )
+
     def test_embedding_dimensions_check(self):
         with self.store.open_session() as session:
             dto1 = Dto(embedding_singles=[0.5, -1.0])

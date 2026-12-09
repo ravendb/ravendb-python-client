@@ -1,3 +1,5 @@
+import io
+
 from ravendb.primitives import constants
 from ravendb.exceptions.exceptions import InvalidOperationException
 from ravendb.documents.commands.batches import DeleteCommandData
@@ -49,6 +51,47 @@ class TestAttachmentsSession(TestBase):
                 name = ordered_names[i]
                 attachment = attachments[i]
                 self.assertEqual(attachment["Name"], name)
+
+    def test_put_same_named_attachments_on_different_documents_in_one_batch(self):
+        with self.store.open_session() as session:
+            session.store(User("a"), "users/1")
+            session.store(User("b"), "users/2")
+
+            session.advanced.attachments.store("users/1", "vector.raw", bytes([1, 2, 3]))
+            session.advanced.attachments.store("users/2", "vector.raw", bytes([4, 5, 6]))
+
+            session.save_changes()
+
+        with self.store.open_session() as session:
+            with session.advanced.attachments.get("users/1", "vector.raw") as result:
+                self.assertEqual(bytes([1, 2, 3]), bytes(result.data))
+            with session.advanced.attachments.get("users/2", "vector.raw") as result:
+                self.assertEqual(bytes([4, 5, 6]), bytes(result.data))
+
+    def test_put_equal_bytes_as_attachments_on_different_documents(self):
+        with self.store.open_session() as session:
+            session.store(User("a"), "users/1")
+            session.store(User("b"), "users/2")
+
+            session.advanced.attachments.store("users/1", "vector.raw", bytes([1, 2, 3]))
+            session.advanced.attachments.store("users/2", "vector.raw", bytes([1, 2, 3]))
+
+            session.save_changes()
+
+        with self.store.open_session() as session:
+            for document_id in ["users/1", "users/2"]:
+                with session.advanced.attachments.get(document_id, "vector.raw") as result:
+                    self.assertEqual(bytes([1, 2, 3]), bytes(result.data))
+
+    def test_put_attachment_named_main(self):
+        with self.store.open_session() as session:
+            session.store(User("a"), "users/1")
+            session.advanced.attachments.store("users/1", "main", bytes([7, 8, 9]))
+            session.save_changes()
+
+        with self.store.open_session() as session:
+            with session.advanced.attachments.get("users/1", "main") as result:
+                self.assertEqual(bytes([7, 8, 9]), bytes(result.data))
 
     def test_put_document_and_attachment_and_delete_should_throw(self):
         with self.store.open_session() as session:
@@ -199,7 +242,7 @@ class TestAttachmentsSession(TestBase):
 
     def test_throw_if_stream_is_use_twice(self):
         with self.store.open_session() as session:
-            stream = bytes([1, 2, 3])
+            stream = io.BytesIO(bytes([1, 2, 3]))
 
             user = User("Fitzchak")
             session.store(user, "users/1")

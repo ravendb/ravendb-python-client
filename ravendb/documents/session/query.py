@@ -1078,7 +1078,10 @@ class AbstractDocumentQuery(Generic[_T]):
                 f"Cannot set target quantization when querying an index, since quantization is already done on the index side."
             )
 
-        query_parameter_name = self.__add_query_parameter(term)
+        self.__append_operator_if_needed(self._where_tokens)
+
+        # A search for a document's embedding renders embedding.forDoc($p), so the parameter is the document id.
+        query_parameter_name = self.__add_query_parameter(document_id if document_id else term)
         vector_search_token = VectorSearchToken(
             wrapped_embedding_field,
             query_parameter_name,

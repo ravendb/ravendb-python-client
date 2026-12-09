@@ -118,21 +118,22 @@ class SingleNodeBatchCommand(RavenCommand):
         self.__commands = commands
         self.__options = options
         self.__mode = mode
-        self.__attachment_streams: List[bytes] = list()
+        seen_stream_ids = set()
 
         for command in commands:
             if isinstance(command, PutAttachmentCommandData):
-                if self.__attachment_streams is None:
-                    self.__attachment_streams = []
                 stream = command.stream
                 if stream is None:
                     continue  # remote-only attachment has no local stream
-                if stream in self.__attachment_streams:
+                if isinstance(stream, (bytes, bytearray)):
+                    continue  # sending bytes does not consume them, so equal or shared values are fine
+                # A file-like stream is read to its end once, so the same object cannot feed two attachments.
+                if id(stream) in seen_stream_ids:
                     raise RuntimeError(
                         "It is forbidden to re-use the same stream for more than one attachment. "
                         "Use a unique stream per put attachment command."
                     )
-                self.__attachment_streams.append(stream)
+                seen_stream_ids.add(id(stream))
 
     def __enter__(self):
         return self
@@ -150,7 +151,9 @@ class SingleNodeBatchCommand(RavenCommand):
             if command.command_type == CommandType.ATTACHMENT_PUT:
                 command: PutAttachmentCommandData
                 if command.stream is not None:
-                    files[command.name] = (
+                    # The server reads the streams in command order, so a part name only has to be unique.
+                    # Keying by attachment name would drop a stream when two documents share one.
+                    files[f"attachment_{len(files) - 1}"] = (
                         command.name,
                         command.stream,
                         command.content_type,
