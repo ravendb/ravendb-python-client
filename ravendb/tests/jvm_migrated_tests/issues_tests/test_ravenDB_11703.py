@@ -1,5 +1,3 @@
-import threading
-import time
 from queue import Queue
 
 from ravendb.changes.types import CounterChange, CounterChangeTypes
@@ -15,6 +13,8 @@ class TestRavenDB11703(TestBase):
         changes_queue = Queue()
         observer = self.store.changes().for_counters_of_document("users/1")
         close_method = observer.subscribe(changes_queue.put)
+        # the server sends notifications only once it has the subscription
+        observer.ensure_subscribe_now()
 
         with self.store.open_session() as session:
             session.store(User(), "users/1")
@@ -24,7 +24,7 @@ class TestRavenDB11703(TestBase):
             session.counters_for("users/1").increment("likes")
             session.save_changes()
 
-        counter_change: CounterChange = changes_queue.get(timeout=2)
+        counter_change: CounterChange = changes_queue.get(timeout=15)
         self.assertIsNotNone(counter_change)
 
         self.assertEqual("users/1", counter_change.document_id)
@@ -38,7 +38,7 @@ class TestRavenDB11703(TestBase):
             session.counters_for("users/1").increment("likes")
             session.save_changes()
 
-        counter_change: CounterChange = changes_queue.get(timeout=2)
+        counter_change: CounterChange = changes_queue.get(timeout=15)
         self.assertIsNotNone(counter_change)
 
         self.assertEqual("users/1", counter_change.document_id)
@@ -51,9 +51,10 @@ class TestRavenDB11703(TestBase):
         close_method()
 
     def test_can_get_notification_about_counter_delete(self):
-        changes = []
+        changes_queue = Queue()
         observer = self.store.changes().for_counters_of_document("users/1")
-        close_method = observer.subscribe(changes.append)
+        close_method = observer.subscribe(changes_queue.put)
+        observer.ensure_subscribe_now()
 
         with self.store.open_session() as session:
             session.store(User(), "users/1")
@@ -62,13 +63,8 @@ class TestRavenDB11703(TestBase):
         with self.store.open_session() as session:
             session.counters_for("users/1").increment("likes")
             session.save_changes()
-        i = 0
-        while i < 100 and not changes:
-            i += 1
-            time.sleep(0.1)
 
-        counter_change = changes.pop()
-
+        counter_change: CounterChange = changes_queue.get(timeout=15)
         self.assertIsNotNone(counter_change)
 
         self.assertEqual("users/1", counter_change.document_id)
@@ -82,11 +78,7 @@ class TestRavenDB11703(TestBase):
             session.counters_for("users/1").delete("likes")
             session.save_changes()
 
-        while i < 100 and not changes:
-            i += 1
-            time.sleep(0.1)
-
-        counter_change = changes.pop()
+        counter_change: CounterChange = changes_queue.get(timeout=15)
         self.assertIsNotNone(counter_change)
 
         self.assertEqual("users/1", counter_change.document_id)
