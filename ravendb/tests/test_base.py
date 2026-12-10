@@ -487,6 +487,10 @@ class TestBase(unittest.TestCase, RavenTestDriver):
     def setup_revisions(
         store: DocumentStore, purge_on_delete: bool = None, minimum_revisions_to_keep: int = None
     ) -> ConfigureRevisionsOperationResult:
+        """
+        Turns revisions on for every collection. A default configuration needs a license, so a test that calls this
+        also needs the license skip decorator. Most tests want setup_revisions_for_collection instead.
+        """
         revisions_configuration = RevisionsConfiguration()
         default_collection = RevisionsCollectionConfiguration()
         default_collection.purge_on_delete = purge_on_delete
@@ -499,14 +503,20 @@ class TestBase(unittest.TestCase, RavenTestDriver):
 
     @staticmethod
     def setup_revisions_for_collection(
-        store: DocumentStore, collection: str, purge_on_delete: bool = False
+        store: DocumentStore,
+        collection: str,
+        purge_on_delete: bool = False,
+        minimum_revisions_to_keep: Optional[int] = None,
     ) -> ConfigureRevisionsOperationResult:
         """
-        Turns revisions on for one collection and keeps all of them. A server without a license refuses the default
-        configuration that setup_revisions makes; this one it accepts.
+        Turns revisions on for one collection. With no minimum all revisions are kept.
+
+        A server without a license accepts this as long as the minimum is not above 2. It refuses the default
+        configuration that setup_revisions makes.
         """
         collection_configuration = RevisionsCollectionConfiguration()
         collection_configuration.purge_on_delete = purge_on_delete
+        collection_configuration.minimum_revisions_to_keep = minimum_revisions_to_keep
 
         revisions_configuration = RevisionsConfiguration()
         revisions_configuration.collections = {collection: collection_configuration}

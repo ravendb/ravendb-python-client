@@ -16,7 +16,7 @@ class TestRevisions(TestBase):
         super().setUp()
 
     def test_revisions(self):
-        TestBase.setup_revisions(self.store, False, 4)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         for i in range(4):
             with self.store.open_session() as session:
@@ -48,7 +48,7 @@ class TestRevisions(TestBase):
 
     def test_can_get_revisions_by_change_vector(self):
         id_ = "users/1"
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user = User()
@@ -77,7 +77,7 @@ class TestRevisions(TestBase):
         company = Company()
         company.name = "Company Name"
 
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         with self.store.open_session() as session:
             session.store(company)
             session.save_changes()
@@ -97,7 +97,7 @@ class TestRevisions(TestBase):
             self.assertEqual(3, companies_revisions_count)
 
     def test_can_list_revisions_bin(self):
-        self.setup_revisions(self.store, False, 4)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user = User(name="user1")
@@ -181,7 +181,7 @@ class TestRevisions(TestBase):
 
     def test_can_get_all_revisions_for_document_using_store_operation(self):
         company = Company(name="Company Name")
-        self.setup_revisions(self.store, False, 123)
+        self.setup_revisions_for_collection(self.store, "Companies")
 
         with self.store.open_session() as session:
             session.store(company)
@@ -201,7 +201,7 @@ class TestRevisions(TestBase):
         self.assertEqual("Company Name", companies_revisions[1].name)
 
     def test_can_get_revisions_with_paging_using_store_operation(self):
-        self.setup_revisions(self.store, False, 123)
+        self.setup_revisions_for_collection(self.store, "Companies")
 
         id_ = "companies/1"
 
@@ -240,7 +240,7 @@ class TestRevisions(TestBase):
         self.assertIsNone(companies_revisions[2].name)
 
     def test_can_get_revisions_with_paging2_using_store_operation(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         id_ = "companies/1"
 
         with self.store.open_session() as session:
@@ -269,7 +269,7 @@ class TestRevisions(TestBase):
         id_ = "users/1"
         id_2 = "users/2"
 
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user1 = User()
@@ -304,7 +304,7 @@ class TestRevisions(TestBase):
         id_ = "users/1"
         id_2 = "users/2"
 
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user1 = User()
@@ -342,7 +342,7 @@ class TestRevisions(TestBase):
         id_ = "users/1"
         id_2 = "users/2"
 
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user1 = User()
@@ -388,7 +388,7 @@ class TestRevisions(TestBase):
     def test_can_get_revisions_by_change_vectors_lazily(self):
         id_ = "users/1"
 
-        self.setup_revisions(self.store, False, 123)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user = User()
@@ -423,7 +423,7 @@ class TestRevisions(TestBase):
         id_ = "users/1"
         id_2 = "users/2"
 
-        self.setup_revisions(self.store, False, 123)
+        self.setup_revisions_for_collection(self.store, "Users")
 
         with self.store.open_session() as session:
             user1 = User()

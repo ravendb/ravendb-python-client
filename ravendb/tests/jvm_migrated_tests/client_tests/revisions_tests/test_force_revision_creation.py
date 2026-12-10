@@ -1,5 +1,3 @@
-from ravendb import RevisionsConfiguration, RevisionsCollectionConfiguration
-from ravendb.documents.operations.revisions import ConfigureRevisionsOperation
 from ravendb.documents.session.misc import ForceRevisionStrategy
 from ravendb.exceptions.raven_exceptions import RavenException
 from ravendb.infrastructure.orders import Company
@@ -241,16 +239,7 @@ class TestForceRevisionCreation(TestBase):
             self.assertEqual(1, revisions_count)
 
     def test_force_revision_creation_when_revision_configuration_is_set(self):
-        # Define revisions settings
-        configuration = RevisionsConfiguration()
-
-        companies_configuration = RevisionsCollectionConfiguration()
-        companies_configuration.purge_on_delete = True
-        companies_configuration.minimum_revisions_to_keep = 5
-
-        configuration.collections = {"Companies": companies_configuration}
-
-        result = self.store.maintenance.send(ConfigureRevisionsOperation(configuration))
+        self.setup_revisions_for_collection(self.store, "Companies", purge_on_delete=True)
 
         with self.store.open_session() as session:
             company = Company()

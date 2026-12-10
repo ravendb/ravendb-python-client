@@ -1,3 +1,6 @@
+import os
+import unittest
+
 from ravendb.documents.operations.configuration.definitions import ClientConfiguration
 from ravendb.documents.operations.configuration.operations import (
     PutServerWideClientConfigurationOperation,
@@ -13,6 +16,7 @@ class ClientConfigurationTest(TestBase):
     def setUp(self):
         super(ClientConfigurationTest, self).setUp()
 
+    @unittest.skipIf(os.environ.get("RAVENDB_LICENSE") is None, "Insufficient license permissions. Skipping on CI/CD.")
     def test_can_save_and_read_server_wide_client_configuration(self):
         configuration_to_save = ClientConfiguration()
         configuration_to_save.max_number_of_requests_per_session = 80
