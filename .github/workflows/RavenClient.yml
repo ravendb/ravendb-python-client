@@ -90,6 +90,12 @@ jobs:
       - name: Check code format
         run: black --check .
 
+      # The tests of licensed features are skipped unless RAVENDB_LICENSE is set.
+      # Pull requests from forks get no secrets, so for them it stays unset.
+      - name: Turn on the tests of licensed features
+        if: env.RAVEN_License != ''
+        run: echo "RAVENDB_LICENSE=1" >> "$GITHUB_ENV"
+
       - name: Run tests
         run: python -m unittest discover
 
