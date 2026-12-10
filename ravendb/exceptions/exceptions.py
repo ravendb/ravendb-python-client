@@ -35,7 +35,11 @@ class DatabaseDoesNotExistException(RavenException):
     pass
 
 
-class AuthorizationException(Exception):
+class SecurityException(RavenException):
+    pass
+
+
+class AuthorizationException(SecurityException):
     pass
 
 
@@ -47,7 +51,15 @@ class TimeoutException(Exception):
     pass
 
 
-class AuthenticationException(Exception):
+class AuthenticationException(SecurityException):
+    pass
+
+
+class CertificateNameMismatchException(AuthenticationException):
+    pass
+
+
+class InsufficientTransportLayerProtectionException(SecurityException):
     pass
 
 
@@ -86,7 +98,7 @@ class ChangeProcessingException(Exception):
 # <---------- Subscription Exceptions ---------->
 
 
-class SubscriptionException(Exception):
+class SubscriptionException(RavenException):
     pass
 
 
@@ -126,6 +138,22 @@ class SubscriptionChangeVectorUpdateConcurrencyException(SubscriptionException):
     pass
 
 
+class SubscriptionConnectionDownException(SubscriptionException):
+    pass
+
+
+class SubscriptionCreationException(SubscriptionException):
+    pass
+
+
+class SubscriptionNameException(SubscriptionException):
+    pass
+
+
+class DocumentUnderActiveMigrationException(SubscriptionException):
+    pass
+
+
 class SubscriberErrorException(Exception):
     pass
 
@@ -138,5 +166,16 @@ class SubscriptionMessageTypeException(Exception):
     pass
 
 
-class RavenTimeoutException(Exception):
+class RavenTimeoutException(RavenException):
+    def __init__(self, message: str = None, cause: BaseException = None):
+        super().__init__(message, cause)
+        # True when the server says that retrying the request will not help
+        self.fail_immediately = False
+
+
+class LegacyReplicationViolationException(Exception):
+    pass
+
+
+class UnsuccessfulFileAccessException(Exception):
     pass

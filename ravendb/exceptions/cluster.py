@@ -11,3 +11,7 @@ NoLoaderException = NoLeaderException
 
 class NodeIsPassiveException(RavenException):
     pass
+
+
+class CommandExecutionException(RavenException):
+    pass

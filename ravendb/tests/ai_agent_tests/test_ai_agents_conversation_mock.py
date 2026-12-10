@@ -384,7 +384,9 @@ class TestAiAgentConversationMock(TestBase):
 
         self.assertEqual(AiConversationStatus.DONE, result.status)
         conv_op = next(o for o in sent_operations if isinstance(o, RunConversationOperation))
-        self.assertEqual({"customerId": "C-42"}, conv_op._options.parameters)
+        parameter = conv_op._options.parameters["customerId"]
+        self.assertEqual("C-42", parameter.value)
+        self.assertTrue(parameter.send_to_model)
         self.assertEqual(3600, conv_op._options.expiration_in_sec)
 
     # ------------------------------------------------------------------
@@ -438,23 +440,31 @@ class TestAiAgentConversationMock(TestBase):
         with self.assertRaises(ValueError):
             chat.handle("store-result", lambda args: None, AiHandleErrorStrategy.SEND_ERRORS_TO_MODEL)
 
-    def test_action_responses_cleared_between_turns(self):
-        """After a server round-trip, action_responses are cleared so the same tool-id can be reused."""
+    def test_same_tool_id_is_handled_again_on_the_next_run(self):
+        """A tool id answered in one run() can come back in a later run() and is handled again."""
+        calls = []
         responses = iter(
             [
                 _action_result("store-result", "tool-x", {"result": "a"}),
+                _done_result(response={"answer": "first"}),
                 _action_result("store-result", "tool-x", {"result": "b"}),
-                _done_result(response={"answer": "ok"}),
+                _done_result(response={"answer": "second"}),
             ]
         )
 
         with patch.object(self.store.maintenance, "send", side_effect=self._patched_send(lambda: next(responses))):
             chat = self.store.ai.conversation(AGENT_ID, "conversations/")
-            chat.set_user_prompt("Multi-turn with same tool-id")
-            chat.handle("store-result", lambda args: "handled", AiHandleErrorStrategy.SEND_ERRORS_TO_MODEL)
-            result = chat.run()
+            chat.handle(
+                "store-result", lambda args: calls.append(args) or "handled", AiHandleErrorStrategy.SEND_ERRORS_TO_MODEL
+            )
+            chat.set_user_prompt("First turn")
+            first = chat.run()
+            chat.set_user_prompt("Second turn, the model reuses the tool id")
+            second = chat.run()
 
-        self.assertEqual(AiConversationStatus.DONE, result.status)
+        self.assertEqual(AiConversationStatus.DONE, first.status)
+        self.assertEqual(AiConversationStatus.DONE, second.status)
+        self.assertEqual([{"result": "a"}, {"result": "b"}], calls)
 
 
 class TestAiConversationActionResponseValidation(unittest.TestCase):

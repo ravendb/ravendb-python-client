@@ -9,6 +9,10 @@ class DocumentDoesNotExistException(RavenException):
     pass
 
 
+class DocumentCollectionMismatchException(RavenException):
+    pass
+
+
 class DocumentConflictException(ConflictException):
     def __init__(self, message: str, doc_id: str = None, largest_etag: int = None):
         super(DocumentConflictException, self).__init__(message)

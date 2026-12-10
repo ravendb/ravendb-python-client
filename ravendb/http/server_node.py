@@ -30,18 +30,14 @@ class ServerNode:
         self.__last_server_version: str = None
 
     def __eq__(self, other) -> bool:
-        if self == other:
+        if self is other:
             return True
-        if other is None or type(self) != type(other):
+        if other is None or type(self) is not type(other):
             return False
-        if self.url != other.url if self.url is not None else other.url is not None:
-            return False
-        return self.database == other.database if self.database is not None else other.database is None
+        return self.url == other.url and self.database == other.database
 
     def __hash__(self) -> int:
-        result = self.url.__hash__() if self.url else 0
-        result = 31 * result + self.database.__hash__() if self.database is not None else 0
-        return result
+        return hash((self.url, self.database))
 
     @property
     def last_server_version(self) -> str:

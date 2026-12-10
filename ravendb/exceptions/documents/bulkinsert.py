@@ -11,3 +11,11 @@ class BulkInsertAbortedException(RavenException):
 class BulkInsertProtocolViolationException(RavenException):
     def __init__(self, message: str, cause: Optional[Exception] = None):
         super(BulkInsertProtocolViolationException, self).__init__(message, cause)
+
+
+class BulkInsertClientException(RavenException):
+    pass
+
+
+class BulkInsertInvalidOperationException(BulkInsertClientException):
+    pass

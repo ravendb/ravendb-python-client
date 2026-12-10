@@ -3,13 +3,11 @@ from datetime import datetime
 from ravendb.documents.operations.revisions import (
     AdoptOrphanedRevisionsOperation,
     ConfigureRevisionsBinCleanerOperation,
-    ConfigureRevisionsOperation,
     DeleteRevisionsOperation,
     EnforceRevisionsConfigurationOperation,
     RevertRevisionsByIdOperation,
     RevisionsBinConfiguration,
     RevisionsCollectionConfiguration,
-    RevisionsConfiguration,
 )
 from ravendb.serverwide.operations.revisions import ConfigureRevisionsForConflictsOperation
 from ravendb.infrastructure.orders import Company
@@ -36,18 +34,14 @@ class TestRevisionsOperations(TestBase):
         return company
 
     def test_enforce_revisions_configuration_purges_excess_revisions(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         company = self._create_company_with_revisions(4)
 
         with self.store.open_session() as session:
             self.assertEqual(5, session.advanced.revisions.get_count_for(company.Id))
 
         # Tighten the configuration - this only affects future modifications...
-        configuration = RevisionsConfiguration()
-        default_config = RevisionsCollectionConfiguration()
-        default_config.minimum_revisions_to_keep = 2
-        configuration.default_config = default_config
-        self.store.maintenance.send(ConfigureRevisionsOperation(configuration))
+        self.setup_revisions_for_collection(self.store, "Companies", minimum_revisions_to_keep=2)
 
         with self.store.open_session() as session:
             self.assertEqual(5, session.advanced.revisions.get_count_for(company.Id))
@@ -60,14 +54,10 @@ class TestRevisionsOperations(TestBase):
             self.assertEqual(2, session.advanced.revisions.get_count_for(company.Id))
 
     def test_enforce_revisions_configuration_with_parameters(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         company = self._create_company_with_revisions(4)
 
-        configuration = RevisionsConfiguration()
-        default_config = RevisionsCollectionConfiguration()
-        default_config.minimum_revisions_to_keep = 1
-        configuration.default_config = default_config
-        self.store.maintenance.send(ConfigureRevisionsOperation(configuration))
+        self.setup_revisions_for_collection(self.store, "Companies", minimum_revisions_to_keep=1)
 
         parameters = EnforceRevisionsConfigurationOperation.Parameters(
             include_force_created=True, collections=["Companies"]
@@ -79,7 +69,7 @@ class TestRevisionsOperations(TestBase):
             self.assertEqual(1, session.advanced.revisions.get_count_for(company.Id))
 
     def test_delete_revisions_by_document_id(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         company = self._create_company_with_revisions(4)
 
         with self.store.open_session() as session:
@@ -92,7 +82,7 @@ class TestRevisionsOperations(TestBase):
             self.assertEqual(0, session.advanced.revisions.get_count_for(company.Id))
 
     def test_delete_revisions_by_change_vectors(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         company = self._create_company_with_revisions(4)
 
         with self.store.open_session() as session:
@@ -118,7 +108,7 @@ class TestRevisionsOperations(TestBase):
         )
 
     def test_revert_revisions_by_id(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
 
         company = Company(name="Old Name")
         with self.store.open_session() as session:
@@ -167,7 +157,7 @@ class TestRevisionsOperations(TestBase):
         self.assertGreater(result.raft_command_index, 0)
 
     def test_adopt_orphaned_revisions_completes(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
 
         company = Company(name="Company Name")
         with self.store.open_session() as session:
@@ -184,14 +174,10 @@ class TestRevisionsOperations(TestBase):
         operation.wait_for_completion()
 
     def test_enforce_revisions_configuration_with_max_ops_per_second(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         company = self._create_company_with_revisions(4)
 
-        configuration = RevisionsConfiguration()
-        default_config = RevisionsCollectionConfiguration()
-        default_config.minimum_revisions_to_keep = 2
-        configuration.default_config = default_config
-        self.store.maintenance.send(ConfigureRevisionsOperation(configuration))
+        self.setup_revisions_for_collection(self.store, "Companies", minimum_revisions_to_keep=2)
 
         parameters = EnforceRevisionsConfigurationOperation.Parameters(max_ops_per_second=10000)
         operation = self.store.operations.send_async(EnforceRevisionsConfigurationOperation(parameters))
@@ -204,7 +190,7 @@ class TestRevisionsOperations(TestBase):
         self.assertRaises(ValueError, lambda: EnforceRevisionsConfigurationOperation.Parameters(max_ops_per_second=0))
 
     def test_delete_revisions_by_date_range(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         company = self._create_company_with_revisions(4)
 
         result = self.store.maintenance.send(
@@ -217,7 +203,7 @@ class TestRevisionsOperations(TestBase):
             self.assertEqual(0, session.advanced.revisions.get_count_for(company.Id))
 
     def test_delete_revisions_for_multiple_documents(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
         first = self._create_company_with_revisions(4)
         second = self._create_company_with_revisions(4)
 
@@ -228,7 +214,7 @@ class TestRevisionsOperations(TestBase):
             self.assertEqual(0, session.advanced.revisions.get_count_for(second.Id))
 
     def test_revert_multiple_revisions_by_id(self):
-        self.setup_revisions(self.store, False, 100)
+        self.setup_revisions_for_collection(self.store, "Companies")
 
         id_to_old_change_vector = {}
         for _ in range(2):
