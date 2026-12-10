@@ -2,10 +2,10 @@ from ravendb.documents.indexes.definitions import IndexDefinition
 from ravendb.documents.operations.indexes import PutIndexesOperation
 from ravendb.tests.test_base import TestBase
 from ravendb.changes.observers import ActionObserver
-from datetime import datetime, timedelta
+import time
 import unittest
 from threading import Event
-from time import sleep
+from typing import Callable
 
 
 class User:
@@ -24,6 +24,16 @@ class TestDatabaseChanges(TestBase):
 
     def tearDown(self):
         super(TestDatabaseChanges, self).tearDown()
+
+    @staticmethod
+    def _wait_until(condition: Callable[[], bool], timeout_in_seconds: float = 15) -> bool:
+        # notifications come on their own connection, some time after the request that caused them
+        deadline = time.monotonic() + timeout_in_seconds
+        while not condition():
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.05)
+        return True
 
     def test_for_all_documents(self):
         event = Event()
@@ -47,7 +57,7 @@ class TestDatabaseChanges(TestBase):
             session.store(User("Ayende"))
             session.store(User("Raven"))
             session.save_changes()
-        event.wait(10)
+        event.wait(15)
         self.assertEqual(9, len(all_documents_changes))
         close_method()
 
@@ -62,8 +72,8 @@ class TestDatabaseChanges(TestBase):
             session.store(User("Shalom"), key="users/2")
             session.save_changes()
 
-        sleep(1)
-        self.assertTrue(len(documents) == 1)
+        self._wait_until(lambda: documents)
+        self.assertEqual(1, len(documents))
         self.assertEqual("users/1", documents[0].key)
         self.assertEqual("Put", str(documents[0].type_of_change))
         self.assertIsNotNone(documents[0].change_vector)
@@ -84,16 +94,23 @@ class TestDatabaseChanges(TestBase):
             user.name = "Ilay"
             session.save_changes()
 
-        sleep(1)
-        self.assertTrue(len(documents) == 2)
+        self._wait_until(lambda: len(documents) >= 2)
+        self.assertEqual(2, len(documents))
         self.assertEqual(documents[1].key, documents[0].key)
         self.assertNotEqual(documents[1].change_vector, documents[0].change_vector)
         close_method()
 
     def test_for_all_indexes(self):
+        index_added = Event()
         indexes_change = []
+
+        def on_next(change):
+            indexes_change.append((change.name, str(change.type_of_change)))
+            if indexes_change[-1] == ("Dogs", "IndexAdded"):
+                index_added.set()
+
         observer = self.store.changes().for_all_indexes()
-        close_method = observer.subscribe(indexes_change.append)
+        close_method = observer.subscribe(on_next)
         observer.ensure_subscribe_now()
 
         index_definition_dogs = IndexDefinition()
@@ -102,10 +119,9 @@ class TestDatabaseChanges(TestBase):
 
         self.store.maintenance.send(PutIndexesOperation(index_definition_dogs))
 
-        sleep(1)
-        self.assertTrue(len(indexes_change) >= 1)
-        self.assertEqual(indexes_change[0].name, "Dogs")
-        self.assertEqual(str(indexes_change[0].type_of_change), "IndexAdded")
+        # the new index can finish its first batch before the server announces that it was added,
+        # so the order of the two notifications is not fixed
+        self.assertTrue(index_added.wait(15), f"No IndexAdded notification for Dogs, got: {indexes_change}")
         close_method()
 
     def test_for_index(self):
@@ -124,9 +140,9 @@ class TestDatabaseChanges(TestBase):
 
         self.store.maintenance.send(PutIndexesOperation(index_definition_dogs, index_definition_users))
 
-        sleep(1)
+        self.assertTrue(self._wait_until(lambda: index_change), "No notification for the Dogs index")
         for index in index_change:
-            self.assertFalse(index.name != "Dogs")
+            self.assertEqual("Dogs", index.name)
 
         close_method()
 
@@ -156,7 +172,7 @@ class TestDatabaseChanges(TestBase):
             session.store(User("Idan"), key="users/1")
             session.save_changes()
 
-        sleep(1)
+        self._wait_until(lambda: documents and indexes)
         self.assertTrue(len(documents) >= 1)
         self.assertTrue(len(indexes) >= 1)
         close_method1()
@@ -175,8 +191,7 @@ class TestDatabaseChanges(TestBase):
             session.store(Address("Israel"))
             session.save_changes()
 
-        sleep(1)
-        observer.ensure_subscribe_now()
+        self._wait_until(lambda: len(documents) >= 3)
         self.assertEqual(3, len(documents))
         for document in documents:
             self.assertTrue(document.key.lower().startswith("users"))
