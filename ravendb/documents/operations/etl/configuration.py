@@ -137,9 +137,50 @@ class EtlConfiguration(ABC, Generic[_T]):
 
 
 class RavenEtlConfiguration(EtlConfiguration[RavenConnectionString]):
+    def __init__(
+        self,
+        name: Optional[str] = None,
+        task_id: int = 0,
+        connection_string_name: Optional[str] = None,
+        mentor_node: Optional[str] = None,
+        pin_to_mentor_node: bool = False,
+        transforms: Optional[List[Transformation]] = None,
+        disabled: bool = False,
+        allow_etl_on_non_encrypted_channel: bool = False,
+        load_request_timeout_in_sec: Optional[int] = None,
+        skip_overwrite_if_unchanged: bool = False,
+    ):
+        """
+        :param skip_overwrite_if_unchanged: when on, the destination keeps a document as it is if the transformed
+            result equals what it already stores, so nothing downstream of it (indexes, subscriptions, revisions,
+            replication, ETL) is triggered. It applies only when the script loads into the collection of the source
+            document, or when there is no script. Loads into another collection, and scripts that add attachments,
+            counters or time series, always rewrite the document. Changes to ``@collection``, ``@expires``,
+            ``@refresh``, ``@archive-at`` and ``@archived`` metadata are still written; changes to other
+            ``@``-prefixed metadata alone are not.
+        """
+        super().__init__(
+            name,
+            task_id,
+            connection_string_name,
+            mentor_node,
+            pin_to_mentor_node,
+            transforms,
+            disabled,
+            allow_etl_on_non_encrypted_channel,
+        )
+        self.load_request_timeout_in_sec = load_request_timeout_in_sec
+        self.skip_overwrite_if_unchanged = skip_overwrite_if_unchanged
+
     @property
     def etl_type(self) -> EtlType:
         return EtlType.RAVEN
+
+    def to_json(self) -> Dict[str, Any]:
+        result = super().to_json()
+        result["LoadRequestTimeoutInSec"] = self.load_request_timeout_in_sec
+        result["SkipOverwriteIfUnchanged"] = self.skip_overwrite_if_unchanged
+        return result
 
     def get_destination(self) -> str:
         return self.connection.database if self.connection else ""
