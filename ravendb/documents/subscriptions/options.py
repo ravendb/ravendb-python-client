@@ -2,6 +2,7 @@ from datetime import timedelta
 from enum import Enum
 from typing import Callable, Optional, Dict
 
+from ravendb.documents.data_archival import ArchivedDataProcessingBehavior
 from ravendb.documents.session.loaders.include import SubscriptionIncludeBuilder
 from ravendb.tools.utils import Utils
 
@@ -20,12 +21,18 @@ class SubscriptionCreationOptions:
         includes: Optional[Callable[[SubscriptionIncludeBuilder], None]] = None,
         change_vector: Optional[str] = None,
         mentor_node: Optional[str] = None,
+        disabled: bool = False,
+        pin_to_mentor_node: bool = False,
+        archived_data_processing_behavior: Optional[ArchivedDataProcessingBehavior] = None,
     ):
         self.name = name
         self.query = query
         self.includes = includes
         self.change_vector = change_vector
         self.mentor_node = mentor_node
+        self.disabled = disabled
+        self.pin_to_mentor_node = pin_to_mentor_node
+        self.archived_data_processing_behavior = archived_data_processing_behavior
 
     def to_json(self) -> Dict:
         return {
@@ -34,6 +41,11 @@ class SubscriptionCreationOptions:
             "Includes": dict(),
             "ChangeVector": self.change_vector,
             "MentorNode": self.mentor_node,
+            "Disabled": self.disabled,
+            "PinToMentorNode": self.pin_to_mentor_node,
+            "ArchivedDataProcessingBehavior": (
+                self.archived_data_processing_behavior.value if self.archived_data_processing_behavior else None
+            ),
         }
 
 
@@ -103,12 +115,30 @@ class SubscriptionUpdateOptions(SubscriptionCreationOptions):
         mentor_node: Optional[str] = None,
         key: Optional[int] = None,
         create_new: Optional[bool] = None,
+        disabled: Optional[bool] = None,
+        pin_to_mentor_node: Optional[bool] = None,
+        archived_data_processing_behavior: Optional[ArchivedDataProcessingBehavior] = None,
     ):
-        super(SubscriptionUpdateOptions, self).__init__(name, query, includes, change_vector, mentor_node)
+        super(SubscriptionUpdateOptions, self).__init__(
+            name,
+            query,
+            includes,
+            change_vector,
+            mentor_node,
+            disabled,
+            pin_to_mentor_node,
+            archived_data_processing_behavior,
+        )
         self.key = key
         self.create_new = create_new
 
     def to_json(self) -> Dict:
         json_dict = super().to_json()
         json_dict.update({"Id": self.key, "CreateNew": self.create_new})
+
+        # a setting left as None is not sent, so the server keeps its stored value
+        for setting in ("Disabled", "PinToMentorNode", "ArchivedDataProcessingBehavior"):
+            if json_dict[setting] is None:
+                del json_dict[setting]
+
         return json_dict
