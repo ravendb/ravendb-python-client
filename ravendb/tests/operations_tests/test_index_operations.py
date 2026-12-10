@@ -52,14 +52,18 @@ class TestIndexOperations(TestBase):
 
     def test_executing_no_indexes_sends_nothing(self):
         request_executor = self.store.get_request_executor()
-        requests_so_far = request_executor.number_of_server_requests
 
-        self.store.execute_indexes([])
-        with mock.patch.object(logging, "info") as fallback_notice:
-            IndexCreation.create_indexes([], self.store)
+        # Operations go through execute_command. The request counter would also
+        # count the executor's own topology updates, which run in the background.
+        with mock.patch.object(
+            request_executor, "execute_command", wraps=request_executor.execute_command
+        ) as execute_command:
+            self.store.execute_indexes([])
+            with mock.patch.object(logging, "info") as fallback_notice:
+                IndexCreation.create_indexes([], self.store)
 
         fallback_notice.assert_not_called()
-        self.assertEqual(requests_so_far, request_executor.number_of_server_requests)
+        execute_command.assert_not_called()
 
     def test_lock_mode_cannot_be_set_on_an_auto_index(self):
         with self.assertRaises(ValueError):
