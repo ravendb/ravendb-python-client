@@ -87,3 +87,7 @@ class LicenseLimitException(RavenException):
     def __init__(self, message: str = None, limit_type: Optional[LimitType] = None):
         super().__init__(message)
         self.limit_type = limit_type
+
+
+class LicenseActivationException(RavenException):
+    pass

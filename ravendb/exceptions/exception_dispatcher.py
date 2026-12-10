@@ -4,22 +4,93 @@ import http
 import os
 from datetime import timedelta
 
-from ravendb.exceptions.cluster import NodeIsPassiveException, NoLeaderException
-from ravendb.exceptions.commercial import LicenseLimitException
-from ravendb.exceptions.documents import DocumentConflictException, DocumentDoesNotExistException
+from typing import Dict, Optional
+
+from ravendb.exceptions.cluster import CommandExecutionException, NodeIsPassiveException, NoLeaderException
+from ravendb.exceptions.commercial import LicenseActivationException, LicenseLimitException, LimitType
 from ravendb.exceptions.compilation import CompilationException
-from ravendb.exceptions.documents.compilation import IndexCompilationException
-from ravendb.exceptions.documents.bulkinsert import BulkInsertAbortedException, BulkInsertProtocolViolationException
-from ravendb.exceptions.documents.indexes import IndexDoesNotExistException
-from ravendb.exceptions.exceptions import DatabaseDoesNotExistException
+from ravendb.exceptions.corax import NotImplementedInCoraxException, NotSupportedInCoraxException
+from ravendb.exceptions.database import (
+    BackupAlreadyRunningException,
+    DatabaseConcurrentLoadTimeoutException,
+    DatabaseDisabledException,
+    DatabaseIdleException,
+    DatabaseLoadFailureException,
+    DatabaseLoadTimeoutException,
+    DatabaseNotRelevantException,
+    DatabaseRestoringException,
+    DatabaseSchemaErrorException,
+)
+from ravendb.exceptions.documents import (
+    DocumentCollectionMismatchException,
+    DocumentConflictException,
+    DocumentDoesNotExistException,
+)
+from ravendb.exceptions.documents.analyzers import AnalyzerDoesNotExistException
+from ravendb.exceptions.documents.attachments import AttachmentDoesNotExistException, InvalidAttachmentRangeException
+from ravendb.exceptions.documents.bulkinsert import (
+    BulkInsertAbortedException,
+    BulkInsertClientException,
+    BulkInsertInvalidOperationException,
+    BulkInsertProtocolViolationException,
+)
+from ravendb.exceptions.documents.compilation import (
+    AnalyzerCompilationException,
+    IndexCompilationException,
+    SorterCompilationException,
+)
+from ravendb.exceptions.documents.counters import CounterOverflowException
+from ravendb.exceptions.documents.indexes import (
+    IndexAlreadyExistException,
+    IndexCreationException,
+    IndexDeletionException,
+    IndexDoesNotExistException,
+    IndexInvalidException,
+    PendingRollingIndexException,
+)
+from ravendb.exceptions.documents.patching import JavaScriptException, JavaScriptParseException
+from ravendb.exceptions.documents.revisions import RevisionsDisabledException
+from ravendb.exceptions.documents.sorters import SorterDoesNotExistException
+from ravendb.exceptions.exceptions import (
+    AllTopologyNodesDownException,
+    AuthenticationException,
+    AuthorizationException,
+    CertificateNameMismatchException,
+    DatabaseDoesNotExistException,
+    DocumentUnderActiveMigrationException,
+    InsufficientTransportLayerProtectionException,
+    InvalidNetworkTopologyException,
+    LegacyReplicationViolationException,
+    RavenTimeoutException,
+    RequestedNodeUnavailableException,
+    SecurityException,
+    SubscriptionChangeVectorUpdateConcurrencyException,
+    SubscriptionClosedException,
+    SubscriptionConnectionDownException,
+    SubscriptionCreationException,
+    SubscriptionDoesNotBelongToNodeException,
+    SubscriptionDoesNotExistException,
+    SubscriptionException,
+    SubscriptionInUseException,
+    SubscriptionInvalidStateException,
+    SubscriptionNameException,
+    UnsuccessfulFileAccessException,
+    UnsuccessfulRequestException,
+)
 from ravendb.exceptions.raven_exceptions import (
     AiAgentParameterCollisionException,
     AiException,
+    BadRequestException,
     BadResponseException,
     ClientVersionMismatchException,
+    ClusterTransactionConcurrencyException,
+    CompareExchangeInvalidKeyException,
+    CompareExchangeKeyTooBigException,
     ConcurrencyException,
+    ConflictException,
     IndexCompactionInProgressException,
     InsufficientQuotaException,
+    InvalidQueryException,
     MissingAiAgentParameterException,
     QueryToolFailedException,
     PortInUseException,
@@ -33,51 +104,132 @@ from ravendb.exceptions.raven_exceptions import (
     UnsuccessfulAiRequestException,
     UnsupportedAiQueryParameterException,
 )
+from ravendb.exceptions.routing import RouteNotFoundException
+from ravendb.exceptions.server import ServerLoadFailureException
+from ravendb.exceptions.sharding import (
+    ExecutionForShardException,
+    NotSupportedInShardingException,
+    ShardedBatchBehaviorViolationException,
+    ShardedPatchBehaviorViolationException,
+    ShardMismatchException,
+)
 
-# Maps the simple C# class name to the Python exception class.
-# C# type strings look like "Raven.Client.Exceptions.Documents.DocumentConflictException"
-# — we match on the last segment only.
-_EXCEPTION_MAP: dict = {
-    # raven_exceptions.py
-    "RavenException": RavenException,
-    "BadResponseException": BadResponseException,
-    "ConcurrencyException": ConcurrencyException,
-    "ClientVersionMismatchException": ClientVersionMismatchException,
-    "PortInUseException": PortInUseException,
-    "IndexCompactionInProgressException": IndexCompactionInProgressException,
-    # AI exceptions
-    "AiException": AiException,
-    "RefusedToAnswerException": RefusedToAnswerException,
-    "UnsuccessfulAiRequestException": UnsuccessfulAiRequestException,
-    "TooManyRequestsException": TooManyRequestsException,
-    "RateLimitException": RateLimitException,
-    "InsufficientQuotaException": InsufficientQuotaException,
-    "TooManyTokensException": TooManyTokensException,
-    "MissingAiAgentParameterException": MissingAiAgentParameterException,
-    "QueryToolFailedException": QueryToolFailedException,
-    "UnsupportedAiQueryParameterException": UnsupportedAiQueryParameterException,
-    "AiAgentParameterCollisionException": AiAgentParameterCollisionException,
-    # documents
-    "DocumentConflictException": DocumentConflictException,
-    "DocumentDoesNotExistException": DocumentDoesNotExistException,
-    "IndexDoesNotExistException": IndexDoesNotExistException,
-    "BulkInsertAbortedException": BulkInsertAbortedException,
-    "BulkInsertProtocolViolationException": BulkInsertProtocolViolationException,
-    # database
-    "DatabaseDoesNotExistException": DatabaseDoesNotExistException,
-    # compilation
-    "CompilationException": CompilationException,
-    "IndexCompilationException": IndexCompilationException,
-    # schema validation
-    "SchemaValidationException": SchemaValidationException,
-    # replication
-    "ReplicationHubNotFoundException": ReplicationHubNotFoundException,
+# Every exception type the server can name in an error response.
+_EXCEPTION_TYPES = (
+    RavenException,
+    BadRequestException,
+    BadResponseException,
+    ClientVersionMismatchException,
+    CompareExchangeInvalidKeyException,
+    CompareExchangeKeyTooBigException,
+    ConflictException,
+    ConcurrencyException,
+    ClusterTransactionConcurrencyException,
+    InvalidQueryException,
+    RavenTimeoutException,
+    ReplicationHubNotFoundException,
+    SchemaValidationException,
+    # AI
+    AiException,
+    RefusedToAnswerException,
+    UnsuccessfulAiRequestException,
+    TooManyRequestsException,
+    RateLimitException,
+    InsufficientQuotaException,
+    TooManyTokensException,
+    MissingAiAgentParameterException,
+    QueryToolFailedException,
+    UnsupportedAiQueryParameterException,
+    AiAgentParameterCollisionException,
     # cluster
-    "NodeIsPassiveException": NodeIsPassiveException,
-    "NoLeaderException": NoLeaderException,
+    CommandExecutionException,
+    NodeIsPassiveException,
+    NoLeaderException,
     # commercial
-    "LicenseLimitException": LicenseLimitException,
-}
+    LicenseActivationException,
+    LicenseLimitException,
+    PortInUseException,
+    # compilation
+    CompilationException,
+    AnalyzerCompilationException,
+    IndexCompilationException,
+    SorterCompilationException,
+    # Corax
+    NotImplementedInCoraxException,
+    NotSupportedInCoraxException,
+    # database
+    BackupAlreadyRunningException,
+    DatabaseConcurrentLoadTimeoutException,
+    DatabaseDisabledException,
+    DatabaseDoesNotExistException,
+    DatabaseIdleException,
+    DatabaseLoadFailureException,
+    DatabaseLoadTimeoutException,
+    DatabaseNotRelevantException,
+    DatabaseRestoringException,
+    DatabaseSchemaErrorException,
+    # documents
+    AnalyzerDoesNotExistException,
+    AttachmentDoesNotExistException,
+    BulkInsertAbortedException,
+    BulkInsertClientException,
+    BulkInsertInvalidOperationException,
+    BulkInsertProtocolViolationException,
+    CounterOverflowException,
+    DocumentCollectionMismatchException,
+    DocumentConflictException,
+    DocumentDoesNotExistException,
+    InvalidAttachmentRangeException,
+    JavaScriptException,
+    JavaScriptParseException,
+    RevisionsDisabledException,
+    SorterDoesNotExistException,
+    # indexes
+    IndexAlreadyExistException,
+    IndexCompactionInProgressException,
+    IndexCreationException,
+    IndexDeletionException,
+    IndexDoesNotExistException,
+    IndexInvalidException,
+    PendingRollingIndexException,
+    # subscriptions
+    DocumentUnderActiveMigrationException,
+    SubscriptionChangeVectorUpdateConcurrencyException,
+    SubscriptionClosedException,
+    SubscriptionConnectionDownException,
+    SubscriptionCreationException,
+    SubscriptionDoesNotBelongToNodeException,
+    SubscriptionDoesNotExistException,
+    SubscriptionException,
+    SubscriptionInUseException,
+    SubscriptionInvalidStateException,
+    SubscriptionNameException,
+    # routing, security, server
+    RouteNotFoundException,
+    SecurityException,
+    AuthenticationException,
+    AuthorizationException,
+    CertificateNameMismatchException,
+    InsufficientTransportLayerProtectionException,
+    ServerLoadFailureException,
+    # sharding
+    ExecutionForShardException,
+    NotSupportedInShardingException,
+    ShardedBatchBehaviorViolationException,
+    ShardedPatchBehaviorViolationException,
+    ShardMismatchException,
+    # not RavenException on the server side either: these are raised wrapped in a RavenException
+    AllTopologyNodesDownException,
+    InvalidNetworkTopologyException,
+    LegacyReplicationViolationException,
+    RequestedNodeUnavailableException,
+    UnsuccessfulFileAccessException,
+    UnsuccessfulRequestException,
+)
+
+# The server names the type of an error by its C# class, for example
+# "Raven.Client.Exceptions.Documents.DocumentConflictException". The last segment is the class name here.
+_EXCEPTION_MAP: Dict[str, type] = {exception_type.__name__: exception_type for exception_type in _EXCEPTION_TYPES}
 
 
 class ExceptionDispatcher:
@@ -92,13 +244,10 @@ class ExceptionDispatcher:
     def get(
         schema: ExceptionDispatcher.ExceptionSchema, code: int, inner: Exception = None, json_body: dict = None
     ) -> RavenException:
-        message = schema.message
         type_as_string = schema.type
 
         if code == http.HTTPStatus.CONFLICT:
-            if "DocumentConflictException" in type_as_string:
-                return DocumentConflictException.from_message(message)
-            return ConcurrencyException(message)
+            return ExceptionDispatcher.__get_conflict(schema, json_body)
 
         error = f"{schema.error}{os.linesep}The server at {schema.url} responded with status code: {code}"
 
@@ -117,6 +266,30 @@ class ExceptionDispatcher:
         if json_body:
             ExceptionDispatcher.__fill_exception(exception, json_body)
 
+        return exception
+
+    @staticmethod
+    def __get_conflict(schema: ExceptionDispatcher.ExceptionSchema, data: Optional[dict]) -> ConflictException:
+        type_as_string = schema.type or ""
+        if "DocumentConflictException" in type_as_string:
+            return DocumentConflictException.from_message(schema.message)
+
+        data = data or {}
+        if "ClusterTransactionConcurrencyException" in type_as_string:
+            exception = ClusterTransactionConcurrencyException(schema.message)
+            violations = data.get("ConcurrencyViolations")
+            if violations is not None:
+                exception.concurrency_violations = [
+                    ClusterTransactionConcurrencyException.ConcurrencyViolation.from_json(violation)
+                    for violation in violations
+                    if isinstance(violation, dict)
+                ]
+        else:
+            exception = ConcurrencyException(schema.message)
+
+        exception.id = data.get("Id")
+        exception.expected_change_vector = data.get("ExpectedChangeVector")
+        exception.actual_change_vector = data.get("ActualChangeVector")
         return exception
 
     @staticmethod
@@ -149,6 +322,16 @@ class ExceptionDispatcher:
         elif isinstance(exception, RefusedToAnswerException):
             exception.refusal = data.get("Refusal")
             exception.finish_reason = data.get("FinishReason")
+        elif isinstance(exception, RavenTimeoutException):
+            exception.fail_immediately = bool(data.get("FailImmediately", False))
+        elif isinstance(exception, BackupAlreadyRunningException):
+            exception.operation_id = data.get("OperationId")
+            exception.node_tag = data.get("NodeTag")
+        elif isinstance(exception, LicenseLimitException):
+            try:
+                exception.limit_type = LimitType(data.get("LimitType"))
+            except ValueError:
+                pass  # no limit named, or one this client does not know
 
         if isinstance(exception, AiException):
             exception.request_id = data.get("RequestId")

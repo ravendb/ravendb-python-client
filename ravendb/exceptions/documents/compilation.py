@@ -10,3 +10,11 @@ class IndexCompilationException(CompilationException):
         self.index_definition_property: Optional[str] = None
         # Value of the problematic property
         self.problematic_text: Optional[str] = None
+
+
+class AnalyzerCompilationException(CompilationException):
+    pass
+
+
+class SorterCompilationException(CompilationException):
+    pass

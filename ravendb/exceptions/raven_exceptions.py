@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 from abc import abstractmethod
 from datetime import timedelta
 from enum import Enum
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 
 class RavenException(RuntimeError):
@@ -27,8 +29,69 @@ class ConflictException(RavenException):
 
 
 class ConcurrencyException(ConflictException):
-    def __init__(self, message):
-        super().__init__(message)
+    def __init__(self, message: str = None, cause: BaseException = None):
+        super().__init__(message, cause)
+        # Id of the document the concurrency check failed on
+        self.id: Optional[str] = None
+        # Change vector the request expected the document to have
+        self.expected_change_vector: Optional[str] = None
+        # Change vector the document has on the server
+        self.actual_change_vector: Optional[str] = None
+
+
+class ClusterTransactionConcurrencyException(ConcurrencyException):
+    """Raised when a cluster-wide transaction fails a concurrency check."""
+
+    class ViolationOnType(Enum):
+        DOCUMENT = "Document"
+        COMPARE_EXCHANGE = "CompareExchange"
+
+    class ConcurrencyViolation:
+        def __init__(
+            self,
+            violation_type: Optional[ClusterTransactionConcurrencyException.ViolationOnType] = None,
+            id_: Optional[str] = None,
+            expected: Optional[int] = None,
+            actual: Optional[int] = None,
+        ):
+            # What the check failed on: a document or a compare exchange value
+            self.type = violation_type
+            # Id of the document, or key of the compare exchange value
+            self.id = id_
+            # Index the transaction expected
+            self.expected = expected
+            # Index found on the server
+            self.actual = actual
+
+        @classmethod
+        def from_json(cls, json_dict: Dict[str, Any]) -> ClusterTransactionConcurrencyException.ConcurrencyViolation:
+            violation_type = json_dict.get("Type")
+            return cls(
+                ClusterTransactionConcurrencyException.ViolationOnType(violation_type) if violation_type else None,
+                json_dict.get("Id"),
+                json_dict.get("Expected"),
+                json_dict.get("Actual"),
+            )
+
+    def __init__(self, message: str = None, cause: BaseException = None):
+        super().__init__(message, cause)
+        self.concurrency_violations: Optional[List[ClusterTransactionConcurrencyException.ConcurrencyViolation]] = None
+
+
+class BadRequestException(RavenException):
+    pass
+
+
+class InvalidQueryException(RavenException):
+    pass
+
+
+class CompareExchangeInvalidKeyException(RavenException):
+    pass
+
+
+class CompareExchangeKeyTooBigException(RavenException):
+    pass
 
 
 class ClientVersionMismatchException(RavenException):
