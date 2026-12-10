@@ -373,6 +373,14 @@ class RequestExecutor:
                     return
 
                 self.conventions.update_from(result.configuration)
+
+                selector = self._node_selector
+                if selector is not None:
+                    if self.conventions.read_balance_behavior == ReadBalanceBehavior.FASTEST_NODE:
+                        selector.schedule_speed_test()
+                    else:
+                        selector.disable_fastest_node_read_balance()
+
                 self.client_configuration_etag = result.etag
             finally:
                 self._disable_client_configuration_updates = old_disable_client_configuration_updates
@@ -759,7 +767,7 @@ class RequestExecutor:
         response: Optional[requests.Response] = None
 
         if self.should_execute_on_all(chosen_node, command):
-            response = self.__execute_on_all_to_figure_out_the_fastest(chosen_node, command)
+            response = self.__execute_on_all_to_figure_out_the_fastest(chosen_node, command, request)
         else:
             response = command.send(self.http_session, request)
 
@@ -962,56 +970,59 @@ class RequestExecutor:
         )
 
     def __execute_on_all_to_figure_out_the_fastest(
-        self, chosen_node: ServerNode, command: RavenCommand
+        self, chosen_node: ServerNode, command: RavenCommand, request: requests.Request
     ) -> requests.Response:
-        number_failed_tasks = [0]  # mutable integer
-        preferred_task: Future[RequestExecutor.IndexAndResponse] = None
+        """
+        Sends the request to every node of the topology and records the node that answers first.
 
-        nodes = self._node_selector.topology.nodes
-        tasks: List[Future[RequestExecutor.IndexAndResponse]] = [None] * len(nodes)
+        The chosen node is asked on the calling thread and its answer is the one returned, so an error from it
+        reaches the caller the same way as without the speed test. The other nodes are asked in the background
+        and their answers are dropped.
+        """
+        selector = self._node_selector
+        nodes = selector.topology.nodes
+        first_answer_lock = Lock()
+        answered = []
 
-        for i in range(len(nodes)):
-            task_number = i
+        def record_first_answer(node_index: int) -> None:
+            with first_answer_lock:
+                if answered:
+                    return
+                answered.append(node_index)
+            selector.record_fastest(node_index, nodes[node_index])
+
+        def ask(node_index: int, node_request: requests.Request) -> None:
+            try:
+                node_response = command.send(self.http_session, node_request)
+            except Exception:
+                return  # this node is out of the race, there is nothing else to do about it
+
+            try:
+                record_first_answer(node_index)
+            finally:
+                node_response.close()
+
+        chosen_node_index = None
+        for index, node in enumerate(nodes):
+            if node.cluster_tag == chosen_node.cluster_tag:
+                chosen_node_index = index
+                continue
+
+            try:
+                node_request = self.__create_request(node, command)
+                self._set_request_headers(None, None, node_request)
+                self._thread_pool_executor.submit(ask, index, node_request)
+            except Exception:
+                continue  # the speed test goes on without this node
+
             self.number_of_server_requests += 1
 
-            def __supply_async(
-                single_element_list_number_failed_tasks: List[int],
-            ) -> (RequestExecutor.IndexAndResponse, int):
-                try:
-                    request, str_ref = self.__create_request(nodes[task_number], command)
-                    self._set_request_headers(None, None, request)
-                    return self.IndexAndResponse(task_number, command.send(self.http_session, request))
-                except Exception as e:
-                    single_element_list_number_failed_tasks[0] += 1
-                    tasks[task_number] = None
-                    raise RuntimeError("Request execution failed", e)
+        response = command.send(self.http_session, request)
 
-            task = self._thread_pool_executor.submit(__supply_async, number_failed_tasks)
+        if chosen_node_index is not None:
+            record_first_answer(chosen_node_index)
 
-            if nodes[i].cluster_tag == chosen_node.cluster_tag:
-                preferred_task = task
-            else:
-                task.add_done_callback(lambda result: result.response.close())
-
-            tasks[i] = task
-
-        while number_failed_tasks[0] < len(tasks):
-            try:
-                first_finished, slow = wait(list(filter(lambda t: t is not None, tasks)), return_when=FIRST_COMPLETED)
-                fastest = first_finished.pop().result()
-                fastest: RequestExecutor.IndexAndResponse
-                self._node_selector.record_fastest(fastest.index, nodes[fastest.index])
-                break
-            except BaseException:
-                for i in range(len(nodes)):
-                    if tasks[i].exception() is not None:
-                        number_failed_tasks[0] += 1
-                        tasks[i] = None
-
-        # we can reach here if number of failed task equal to the number of the nodes,
-        # in which case we have nothing to do
-
-        return preferred_task.result().response
+        return response
 
     def __create_request(self, node: ServerNode, command: RavenCommand) -> Optional[requests.Request]:
         request = command.create_request(node)

@@ -79,15 +79,37 @@ class UpdateTopologyParameters:
 
 
 class NodeSelector:
+    # how often the search for the fastest node is repeated once it is on
+    _SPEED_TEST_INTERVAL_IN_SECONDS = 60
+
     class __NodeSelectorState:
-        def __init__(self, topology: Topology):
+        def __init__(self, topology: Topology, previous=None):
             self.topology = topology
             self.nodes = topology.nodes
             self.failures = [0] * len(topology.nodes)
             self.fastest_records = [0] * len(topology.nodes)
-            self.fastest: Union[None, int] = None
+            self.fastest = 0
+            # 0 when no speed test is running, 2 or more while one is
             self.speed_test_mode = 0
             self.unlikely_everyone_faulted_choice_index: Optional[int] = 0
+
+            if previous is not None and previous.fastest < len(previous.nodes):
+                self._keep_fastest_node_of(previous)
+
+        def _keep_fastest_node_of(self, previous) -> None:
+            fastest_tag = previous.nodes[previous.fastest].cluster_tag
+            for index, node in enumerate(self.nodes):
+                if node.cluster_tag != fastest_tag:
+                    continue
+
+                self.fastest = index
+                if previous.fastest_records[previous.fastest] < 10:
+                    # the topology changed in the middle of a speed test, let the test go on
+                    self.speed_test_mode = previous.speed_test_mode
+                return
+
+            # the fastest node is gone from the topology, look for a new one
+            self.speed_test_mode = 2
 
         @property
         def node_when_everyone_marked_as_faulted(self) -> CurrentIndexAndNode:
@@ -102,13 +124,16 @@ class NodeSelector:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if self.__update_fastest_node_timer is not None:
-            self.__update_fastest_node_timer.__exit__()
+        pass
 
-    def __init__(self, topology: Topology, thread_pool: ThreadPoolExecutor):
+    def __init__(self, topology: Topology, thread_pool: Optional[ThreadPoolExecutor] = None):
+        """
+        :param thread_pool: accepted for compatibility, the selector runs nothing in the background
+        """
         self._state = self.__NodeSelectorState(topology)
-        self.__update_fastest_node_timer: Union[None, time] = None
-        self.__thread_pool_executor = thread_pool
+        self.__speed_test_lock = threading.RLock()
+        # when the next speed test is due, None while the search for the fastest node is off
+        self.__next_speed_test: Optional[float] = None
 
     @property
     def topology(self) -> Topology:
@@ -133,7 +158,7 @@ class NodeSelector:
         if state_etag >= topology_etag and not force_update:
             return False
 
-        state = NodeSelector.__NodeSelectorState(topology)
+        state = NodeSelector.__NodeSelectorState(topology, self._state)
         self._state = state
 
         return True
@@ -194,15 +219,19 @@ class NodeSelector:
         return self.get_preferred_node()
 
     def get_fastest_node(self) -> CurrentIndexAndNode:
+        self.__start_speed_test_if_due()
+
         state = self._state
-        if state.failures[state.fastest] == 0 and state.nodes[state.fastest].server_role == ServerNode.Role.MEMBER:
-            return CurrentIndexAndNode(state.fastest, state.nodes[state.fastest])
+        fastest = state.fastest
+        if (
+            fastest < len(state.nodes)
+            and state.failures[fastest] == 0
+            and state.nodes[fastest].server_role == ServerNode.Role.MEMBER
+        ):
+            return CurrentIndexAndNode(fastest, state.nodes[fastest])
 
-        # if the fastest node has failures, we'll immediately schedule
-        # another run of finding who the fastest node is, in the mantime
-        # we'll just use the server preferred node or failover as usual
-
-        self._switch_to_speed_test_phase()
+        # until a new fastest node is selected, we'll just use the server preferred node or failover as usual
+        self.schedule_speed_test()
         return self.get_preferred_node()
 
     def restore_node_index(self, node_index: int) -> None:
@@ -217,47 +246,63 @@ class NodeSelector:
         raise RuntimeError("Empty database topology, this shouldn't happen.")
 
     def _switch_to_speed_test_phase(self) -> None:
-        state = self._state
+        with self.__speed_test_lock:
+            state = self._state
+            if state.speed_test_mode != 0:
+                return  # a speed test is already running
 
-        if not state.speed_test_mode == 0:
-            state.speed_test_mode = 1
+            state.fastest_records = [0] * len(state.fastest_records)
+            state.speed_test_mode = 2
+
+    def __start_speed_test_if_due(self) -> None:
+        next_speed_test = self.__next_speed_test
+        if next_speed_test is None or time.monotonic() < next_speed_test:
             return
 
-        state.fastest_records = len(state.fastest_records) * [0]
+        with self.__speed_test_lock:
+            if self.__next_speed_test is None or time.monotonic() < self.__next_speed_test:
+                return
 
-        state.speed_test_mode += 1
+            self.__next_speed_test = time.monotonic() + self._SPEED_TEST_INTERVAL_IN_SECONDS
+            self._switch_to_speed_test_phase()
 
     @property
     def in_speed_test_phase(self) -> bool:
         return self._state.speed_test_mode > 1
 
     def record_fastest(self, index: int, node: ServerNode) -> None:
-        state = self._state
-        state_fastest = state.fastest_records
+        with self.__speed_test_lock:
+            state = self._state
+            state_fastest = state.fastest_records
 
-        # the following two checks are to verify that things didn't move
-        # while we were computing the fastest node, we verify that the index
-        # of the fastest node and rhe identity of the node didn't change during
-        # our check
+            # an answer that comes after the speed test is over must not start the counting again
+            if state.speed_test_mode < 2:
+                return
 
-        if index < 0 or index >= len(state_fastest):
-            return
+            # the following two checks are to verify that things didn't move
+            # while we were computing the fastest node, we verify that the index
+            # of the fastest node and the identity of the node didn't change during
+            # our check
 
-        if node != state.nodes[index]:
-            return
+            if index < 0 or index >= len(state_fastest):
+                return
 
-        state_fastest[index] += 1
-        if state_fastest[index] >= 10:
-            self.__select_fastest(state, index)
+            if node is not state.nodes[index]:
+                return
 
-        state.speed_test_mode += 1
+            state_fastest[index] += 1
+            if state_fastest[index] >= 10:
+                self.__select_fastest(state, index)
+                return
 
-        if state.speed_test_mode <= len(state.nodes) * 10:
-            return
+            state.speed_test_mode += 1
 
-        # too many concurrent speed tests are happening
-        max_index = self.__find_max_index(state)
-        self.__select_fastest(state, max_index)
+            if state.speed_test_mode <= len(state.nodes) * 10:
+                return
+
+            # too many concurrent speed tests are happening
+            max_index = self.__find_max_index(state)
+            self.__select_fastest(state, max_index)
 
     @staticmethod
     def __find_max_index(state: NodeSelector.__NodeSelectorState) -> int:
@@ -276,18 +321,33 @@ class NodeSelector:
     def __select_fastest(self, state: NodeSelector.__NodeSelectorState, index: int) -> None:
         state.fastest = index
         state.speed_test_mode = 0
-
-        if self.__update_fastest_node_timer is not None:
-            # todo: figure out how to reshedule timer, or put it in sleep for 60s
-            threading.self.__update_fastest_node_timer
-
-        else:
-            self.__update_fastest_node_timer = threading.Timer(
-                datetime.timedelta(minutes=1), self._switch_to_speed_test_phase
-            )
+        self.schedule_speed_test()
 
     def schedule_speed_test(self) -> None:
-        self._switch_to_speed_test_phase()
+        """
+        Turns the search for the fastest node on: a speed test starts now, and another one is started by the first
+        read that comes a minute or more after the last one began.
+        """
+        if self.__next_speed_test is not None:
+            return
+
+        with self.__speed_test_lock:
+            if self.__next_speed_test is not None:
+                return
+
+            self._switch_to_speed_test_phase()
+            self.__next_speed_test = time.monotonic() + self._SPEED_TEST_INTERVAL_IN_SECONDS
+
+    def disable_fastest_node_read_balance(self) -> None:
+        if self.__next_speed_test is None:
+            return
+
+        with self.__speed_test_lock:
+            self.__next_speed_test = None
+
+            state = self._state
+            state.speed_test_mode = 0
+            state.fastest_records = [0] * len(state.fastest_records)
 
 
 class CurrentIndexAndNode:
